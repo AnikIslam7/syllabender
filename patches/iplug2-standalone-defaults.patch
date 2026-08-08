@@ -1,0 +1,44 @@
+diff --git a/IPlug/APP/IPlugAPP_host.h b/IPlug/APP/IPlugAPP_host.h
+index 14cb6bd..cf96703 100644
+--- a/IPlug/APP/IPlugAPP_host.h
++++ b/IPlug/APP/IPlugAPP_host.h
+@@ -65,6 +65,13 @@ const std::string kBufferSizeOptions[kNumBufferSizeOptions] = {"32", "64", "96",
+ 
+ #define OFF_TEXT "off"
+ 
++#ifndef APP_DEFAULT_SAMPLE_RATE
++#define APP_DEFAULT_SAMPLE_RATE 44100
++#endif
++#ifndef APP_DEFAULT_BLOCK_SIZE
++#define APP_DEFAULT_BLOCK_SIZE 512
++#endif
++
+ extern HWND gHWND;
+ extern HINSTANCE gHINSTANCE;
+ 
+@@ -107,8 +114,8 @@ public:
+     , mMidiInDev(OFF_TEXT)
+     , mMidiOutDev(OFF_TEXT)
+     , mAudioDriverType(0) // DirectSound / CoreAudio by default
+-    , mBufferSize(512)
+-    , mAudioSR(44100)
++    , mBufferSize(APP_DEFAULT_BLOCK_SIZE)
++    , mAudioSR(APP_DEFAULT_SAMPLE_RATE)
+     , mMidiInChan(0)
+     , mMidiOutChan(0)
+     
+diff --git a/IPlug/APP/IPlugAPP_host.cpp b/IPlug/APP/IPlugAPP_host.cpp
+index 2135c77..6933a8b 100644
+--- a/IPlug/APP/IPlugAPP_host.cpp
++++ b/IPlug/APP/IPlugAPP_host.cpp
+@@ -119,8 +119,8 @@ IPlugAPPHost::IPlugAPPHost()
+       mState.mAudioOutChanR = GetPrivateProfileInt("audio", "out2", 2, mINIPath.Get());
+       //mState.mAudioInIsMono = GetPrivateProfileInt("audio", "monoinput", 0, mINIPath.Get());
+ 
+-      mState.mBufferSize = GetPrivateProfileInt("audio", "buffer", 512, mINIPath.Get());
+-      mState.mAudioSR = GetPrivateProfileInt("audio", "sr", 44100, mINIPath.Get());
++      mState.mBufferSize = GetPrivateProfileInt("audio", "buffer", APP_DEFAULT_BLOCK_SIZE, mINIPath.Get());
++      mState.mAudioSR = GetPrivateProfileInt("audio", "sr", APP_DEFAULT_SAMPLE_RATE, mINIPath.Get());
+ 
+       //midi
+       GetPrivateProfileString("midi", "indev", "no input", buf, STRBUFSZ, mINIPath.Get()); mState.mMidiInDev.Set(buf);

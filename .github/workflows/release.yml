@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/cache@v4
+        with:
+          path: third_party
+          key: macos-native-${{ hashFiles('dependencies.lock', 'patches/**') }}
+
+      - name: Build and test pinned universal release
+        run: |
+          ./scripts/bootstrap-deps.sh
+          cmake --preset macos-universal
+          cmake --build --preset macos-universal --parallel 6
+          ctest --test-dir build/macos-universal --output-on-failure
+
+      - name: Package ad-hoc-signed artifacts
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: ./scripts/package-release.sh "${VERSION#v}"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          gh release create "$VERSION" \
+            "dist/Syllabender-${VERSION#v}-macOS.zip" \
+            "dist/Syllabender-${VERSION#v}-macOS.zip.sha256" \
+            --generate-notes \
+            --title "Syllabender ${VERSION#v}"

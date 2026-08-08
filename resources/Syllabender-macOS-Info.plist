@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>English</string>
+  <key>CFBundleExecutable</key><string>Syllabender</string>
+  <key>CFBundleGetInfoString</key><string>Syllabender 1.0.0 — Copyright 2026 Anik Islam</string>
+  <key>CFBundleIdentifier</key><string>io.github.anikislam7.app.Syllabender</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleName</key><string>Syllabender</string>
+  <key>CFBundleDisplayName</key><string>Syllabender</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleVersion</key><string>1.0.0</string>
+  <key>CFBundleSignature</key><string>Sylb</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>NSMainNibFile</key><string>Syllabender-macOS-MainMenu</string>
+  <key>NSMicrophoneUsageDescription</key><string>Syllabender needs audio input access to transform your guitar into a singing voice.</string>
+  <key>NSPrincipalClass</key><string>SWELLApplication</string>
+</dict>
+</plist>

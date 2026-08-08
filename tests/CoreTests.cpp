@@ -1,0 +1,313 @@
+#include "core/OnsetDetector.h"
+#include "core/PhraseSequencer.h"
+#include "core/PitchTracker.h"
+#include "core/ProceduralVoice.h"
+#include "core/SyllabenderEngine.h"
+#include "core/VoicePack.h"
+
+#include <cmath>
+#include <atomic>
+#include <cstdlib>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <new>
+#include <string>
+#include <vector>
+
+std::atomic<bool> gTrackAllocations{false};
+std::atomic<std::size_t> gAllocationCount{0};
+
+void* operator new(std::size_t size) {
+  if (gTrackAllocations.load(std::memory_order_relaxed))
+    gAllocationCount.fetch_add(1, std::memory_order_relaxed);
+  if (void* memory = std::malloc(size))
+    return memory;
+  throw std::bad_alloc();
+}
+
+void operator delete(void* memory) noexcept { std::free(memory); }
+void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+
+namespace {
+
+int failures = 0;
+
+void check(bool condition, const std::string& message) {
+  if (condition)
+    return;
+  ++failures;
+  std::cerr << "FAIL: " << message << '\n';
+}
+
+double centsBetween(double actual, double expected) {
+  return 1200.0 * std::log2(actual / expected);
+}
+
+void appendU16(std::vector<std::uint8_t>& bytes, std::uint16_t value) {
+  bytes.push_back(static_cast<std::uint8_t>(value));
+  bytes.push_back(static_cast<std::uint8_t>(value >> 8u));
+}
+
+void appendU32(std::vector<std::uint8_t>& bytes, std::uint32_t value) {
+  bytes.push_back(static_cast<std::uint8_t>(value));
+  bytes.push_back(static_cast<std::uint8_t>(value >> 8u));
+  bytes.push_back(static_cast<std::uint8_t>(value >> 16u));
+  bytes.push_back(static_cast<std::uint8_t>(value >> 24u));
+}
+
+void appendTag(std::vector<std::uint8_t>& bytes, const char* tag) {
+  for (int index = 0; index < 4; ++index)
+    bytes.push_back(static_cast<std::uint8_t>(tag[index]));
+}
+
+void writeTestWav(const std::filesystem::path& path) {
+  constexpr int sampleRate = 44100;
+  constexpr int sampleCount = 4096;
+  std::vector<std::uint8_t> bytes;
+  appendTag(bytes, "RIFF");
+  appendU32(bytes, 36 + sampleCount * 2);
+  appendTag(bytes, "WAVE");
+  appendTag(bytes, "fmt ");
+  appendU32(bytes, 16);
+  appendU16(bytes, 1);
+  appendU16(bytes, 1);
+  appendU32(bytes, sampleRate);
+  appendU32(bytes, sampleRate * 2);
+  appendU16(bytes, 2);
+  appendU16(bytes, 16);
+  appendTag(bytes, "data");
+  appendU32(bytes, sampleCount * 2);
+  for (int index = 0; index < sampleCount; ++index) {
+    const double phase = 2.0 * 3.14159265358979323846 * 261.625565 * index / sampleRate;
+    appendU16(bytes, static_cast<std::uint16_t>(static_cast<std::int16_t>(std::sin(phase) * 12000.0)));
+  }
+  std::ofstream stream(path, std::ios::binary);
+  stream.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+}
+
+void testPitch(double frequency, double sampleRate = 48000.0) {
+  syllabender::PitchTracker tracker;
+  tracker.prepare(sampleRate);
+  syllabender::PitchTracker::Result latest;
+  for (int index = 0; index < static_cast<int>(sampleRate); ++index) {
+    const double sample = 0.6 * std::sin(2.0 * 3.14159265358979323846 * frequency * index / sampleRate);
+    const auto result = tracker.process(sample);
+    if (result.updated)
+      latest = result;
+  }
+  check(latest.confidence > 0.80, "pitch confidence for " + std::to_string(frequency));
+  check(std::abs(centsBetween(latest.frequencyHz, frequency)) <= 25.0,
+        "pitch accuracy for " + std::to_string(frequency) + ", got " + std::to_string(latest.frequencyHz));
+}
+
+void testOnsetDetector() {
+  syllabender::OnsetDetector detector;
+  detector.prepare(48000.0);
+  int onsetCount = 0;
+  for (int index = 0; index < 24000; ++index) {
+    double sample = 0.0;
+    if ((index >= 1000 && index < 5000) || (index >= 10000 && index < 14000))
+      sample = 0.65 * std::sin(2.0 * 3.14159265358979323846 * 220.0 * index / 48000.0);
+    if (detector.process(sample, 0.7, -55.0))
+      ++onsetCount;
+  }
+  check(onsetCount == 2, "onset detector retriggers two separated picks exactly once");
+}
+
+void testPhraseSequencer() {
+  syllabender::PhraseSequencer sequencer;
+  const auto parsed = sequencer.setPhrase("LA, nya nope ah");
+  check(parsed.validTokens == 3, "phrase parser accepts supported tokens");
+  check(parsed.invalidTokens == 1, "phrase parser reports unsupported tokens");
+  check(sequencer.trigger(syllabender::VoiceMode::Phrase) == syllabender::Token::La, "phrase begins with la");
+  check(sequencer.trigger(syllabender::VoiceMode::Phrase) == syllabender::Token::Nya, "phrase advances to nya");
+  check(sequencer.trigger(syllabender::VoiceMode::Phrase) == syllabender::Token::Ah, "phrase advances to ah");
+  check(sequencer.trigger(syllabender::VoiceMode::Phrase) == syllabender::Token::La, "phrase loops");
+
+  sequencer.setSeed(1234);
+  sequencer.reset();
+  const auto first = sequencer.trigger(syllabender::VoiceMode::Scat);
+  sequencer.reset();
+  check(first == sequencer.trigger(syllabender::VoiceMode::Scat), "random modes are deterministic after reset");
+
+  std::string longPhrase;
+  for (int index = 0; index < 300; ++index)
+    longPhrase += "la ";
+  const auto limited = sequencer.setPhrase(longPhrase);
+  check(limited.validTokens == syllabender::kMaxPhraseTokens, "phrase is limited to 256 playable tokens");
+  check(limited.truncated, "phrase parser reports truncation");
+}
+
+void testVoicePack() {
+  const auto root = std::filesystem::temp_directory_path() / "syllabender-core-tests.syllabenderpack";
+  std::filesystem::remove_all(root);
+  std::filesystem::create_directories(root / "samples");
+  writeTestWav(root / "samples" / "ah.wav");
+
+  const std::string manifest = R"JSON({
+    "schema_version": 1,
+    "id": "io.github.anikislam7.examplebot",
+    "name": "Example Bot",
+    "version": "1.0.0",
+    "author": "AnikIslam7",
+    "license": "MIT",
+    "tokens": {
+      "ah": {
+        "sustain": "samples/ah.wav",
+        "root_note": 60,
+        "loop_start": 512,
+        "loop_end": 3500,
+        "gain_db": -3
+      }
+    },
+    "groups": { "scat": ["ah"], "random": ["ah"] }
+  })JSON";
+  {
+    std::ofstream stream(root / "manifest.json");
+    stream << manifest;
+  }
+
+  const auto loaded = syllabender::VoicePackLoader::load(root);
+  check(static_cast<bool>(loaded), "valid voice pack loads: " + loaded.error);
+  if (loaded) {
+    check(loaded.pack->id == "io.github.anikislam7.examplebot", "voice pack metadata loads");
+    check(loaded.pack->sample(syllabender::Token::Ah) != nullptr, "voice pack token loads");
+  }
+
+  const std::string hostile = R"JSON({
+    "schema_version": 1,
+    "id": "io.github.hostile.pack",
+    "name": "Hostile",
+    "version": "1.0.0",
+    "author": "Nobody",
+    "license": "MIT",
+    "tokens": { "ah": { "sustain": "../escape.wav", "root_note": 60, "loop_start": 0, "loop_end": 2 } }
+  })JSON";
+  {
+    std::ofstream stream(root / "manifest.json");
+    stream << hostile;
+  }
+  check(!syllabender::VoicePackLoader::load(root), "voice pack rejects traversal path");
+  std::filesystem::remove_all(root);
+}
+
+void testEngineProducesVoice() {
+  syllabender::SyllabenderEngine engine;
+  engine.prepare(48000.0, 64);
+  syllabender::EngineParameters parameters;
+  parameters.voiceMode = syllabender::VoiceMode::Ahh;
+  parameters.gateDb = -60.0;
+  parameters.sensitivity = 0.8;
+
+  std::vector<double> input(48000);
+  std::vector<double> output(48000);
+  for (int index = 0; index < 48000; ++index) {
+    const double envelope = std::min(1.0, index / 64.0);
+    input[index] = envelope * 0.7 * std::sin(2.0 * 3.14159265358979323846 * 220.0 * index / 48000.0);
+  }
+  const double* inputs[] = {input.data()};
+  double* outputs[] = {output.data()};
+  gAllocationCount.store(0, std::memory_order_relaxed);
+  gTrackAllocations.store(true, std::memory_order_release);
+  engine.process(inputs, outputs, 1, 1, static_cast<int>(input.size()), parameters);
+  gTrackAllocations.store(false, std::memory_order_release);
+  check(gAllocationCount.load(std::memory_order_relaxed) == 0, "render callback performs no heap allocations");
+
+  double energy = 0.0;
+  for (int index = 4800; index < 24000; ++index)
+    energy += output[index] * output[index];
+  check(energy > 0.01, "engine produces procedural voice from pitched input");
+  const auto snapshot = engine.snapshot();
+  check(std::abs(centsBetween(snapshot.frequencyHz, 220.0)) < 25.0, "engine exposes detected pitch");
+}
+
+void testEngineLatencyAndLegato() {
+  constexpr double sampleRate = 48000.0;
+  syllabender::SyllabenderEngine engine;
+  engine.prepare(sampleRate, 64);
+  engine.setPhrase("la nya");
+  syllabender::EngineParameters parameters;
+  parameters.voiceMode = syllabender::VoiceMode::Phrase;
+  parameters.gateDb = -60.0;
+  parameters.sensitivity = 0.8;
+  parameters.attackMs = 0.0;
+
+  auto render = [&](int frames, auto sampleForFrame) {
+    std::vector<double> input(frames);
+    std::vector<double> output(frames);
+    for (int index = 0; index < frames; ++index)
+      input[index] = sampleForFrame(index);
+    const double* inputs[] = {input.data()};
+    double* outputs[] = {output.data()};
+    engine.process(inputs, outputs, 1, 1, frames, parameters);
+    return output;
+  };
+
+  const auto first = render(6000, [&](int index) {
+    const double ramp = std::min(1.0, index / 64.0);
+    return ramp * 0.7 * std::sin(2.0 * 3.14159265358979323846 * 110.0 * index / sampleRate);
+  });
+  auto firstAudible = std::find_if(first.begin(), first.end(), [](double sample) { return std::abs(sample) > 1.0e-7; });
+  const double latencyMs = 1000.0 * std::distance(first.begin(), firstAudible) / sampleRate;
+  check(firstAudible != first.end() && latencyMs <= 45.0,
+        "A2 first output is within 45 ms (measured " + std::to_string(latencyMs) + " ms)");
+  check(engine.snapshot().token == syllabender::Token::La, "first phrase pick selects la");
+
+  double phase = 0.0;
+  render(12000, [&](int index) {
+    const double frequency = 110.0 + 18.0 * index / 12000.0;
+    phase += 2.0 * 3.14159265358979323846 * frequency / sampleRate;
+    return 0.7 * std::sin(phase);
+  });
+  check(engine.snapshot().token == syllabender::Token::La, "legato bend does not advance the phrase");
+
+  render(6000, [](int) { return 0.0; });
+  render(6000, [&](int index) {
+    const double ramp = std::min(1.0, index / 64.0);
+    return ramp * 0.7 * std::sin(2.0 * 3.14159265358979323846 * 110.0 * index / sampleRate);
+  });
+  check(engine.snapshot().token == syllabender::Token::Nya, "a repeated picked pitch advances the phrase");
+
+  syllabender::SyllabenderEngine lowEngine;
+  lowEngine.prepare(sampleRate, 64);
+  std::vector<double> lowInput(8000);
+  std::vector<double> lowOutput(8000);
+  for (int index = 0; index < static_cast<int>(lowInput.size()); ++index) {
+    const double ramp = std::min(1.0, index / 64.0);
+    lowInput[index] = ramp * 0.7 * std::sin(2.0 * 3.14159265358979323846 * syllabender::kMinPitchHz * index / sampleRate);
+  }
+  const double* lowInputs[] = {lowInput.data()};
+  double* lowOutputs[] = {lowOutput.data()};
+  lowEngine.process(lowInputs, lowOutputs, 1, 1, static_cast<int>(lowInput.size()), parameters);
+  const auto lowAudible = std::find_if(lowOutput.begin(), lowOutput.end(), [](double sample) { return std::abs(sample) > 1.0e-7; });
+  const double lowLatencyMs = 1000.0 * std::distance(lowOutput.begin(), lowAudible) / sampleRate;
+  check(lowAudible != lowOutput.end() && lowLatencyMs <= 65.0,
+        "E2 first output is within 65 ms (measured " + std::to_string(lowLatencyMs) + " ms)");
+}
+
+} // namespace
+
+int main() {
+  testPitch(82.406889);
+  testPitch(110.0);
+  testPitch(220.0);
+  testPitch(440.0);
+  testPitch(880.0);
+  testPitch(1318.510228);
+  testPitch(220.0, 44100.0);
+  testPitch(220.0, 96000.0);
+  testOnsetDetector();
+  testPhraseSequencer();
+  testVoicePack();
+  testEngineProducesVoice();
+  testEngineLatencyAndLegato();
+
+  if (failures == 0) {
+    std::cout << "All Syllabender core tests passed.\n";
+    return 0;
+  }
+  std::cerr << failures << " test(s) failed.\n";
+  return 1;
+}

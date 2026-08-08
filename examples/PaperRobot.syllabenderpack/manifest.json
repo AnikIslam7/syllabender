@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "io.github.anikislam7.syllabender.paperrobot",
+  "name": "Paper Robot",
+  "version": "1.0.0",
+  "author": "Anik Islam",
+  "license": "MIT",
+  "tokens": {
+    "ah":  { "sustain": "samples/ah.wav",  "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 },
+    "eh":  { "sustain": "samples/eh.wav",  "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 },
+    "ee":  { "sustain": "samples/ee.wav",  "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 },
+    "oh":  { "sustain": "samples/oh.wav",  "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 },
+    "oo":  { "sustain": "samples/oo.wav",  "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 },
+    "la":  { "sustain": "samples/la.wav",  "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 },
+    "li":  { "sustain": "samples/li.wav",  "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 },
+    "loo": { "sustain": "samples/loo.wav", "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 },
+    "na":  { "sustain": "samples/na.wav",  "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 },
+    "nya": { "sustain": "samples/nya.wav", "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 },
+    "ma":  { "sustain": "samples/ma.wav",  "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 },
+    "pa":  { "sustain": "samples/pa.wav",  "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 },
+    "ya":  { "sustain": "samples/ya.wav",  "root_note": 60, "loop_start": 12000, "loop_end": 47000, "gain_db": -3 }
+  },
+  "groups": {
+    "scat": ["la", "li", "loo", "ah", "pa"],
+    "random": ["ah", "eh", "ee", "oh", "oo", "la", "li", "loo", "na", "nya", "ma", "pa", "ya"]
+  }
+}

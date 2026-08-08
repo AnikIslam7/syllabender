@@ -1,0 +1,11 @@
+.DS_Store
+build/
+out/
+dist/
+.cache/
+.tools/
+third_party/
+compile_commands.json
+*.user
+*.xcuserstate
+xcuserdata/
