@@ -5,6 +5,7 @@ dist/
 .cache/
 .tools/
 third_party/
+voice_sources/
 compile_commands.json
 *.user
 *.xcuserstate
