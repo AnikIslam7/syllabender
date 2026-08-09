@@ -11,7 +11,7 @@ A Syllabender voice pack is a directory whose name ends in `.syllabenderpack`. I
 - Put noisy consonant attacks before the stable loop region.
 - Keep the complete unpacked bundle below 128 MB.
 
-Playback uses cubic interpolation, singer-register pitch transposition, a 30 ms attack-to-sustain blend, and a 30 ms loop-boundary crossfade. A clean, stable sustain still gives the best result.
+Playback uses a short transposed attack, a 45 ms attack-to-sustain blend, and pitch-synchronous overlap/add for the looped sustain. Syllabender derives cycle marks when the pack loads. A clean, stable, accurately declared root pitch still gives the best result.
 
 ## Manifest schema version 1
 
@@ -68,6 +68,6 @@ Validation is atomic. Syllabender rejects malformed JSON, duplicate JSON keys, u
 build/core-debug/syllabender_pack_tool render-example examples/PaperRobot.syllabenderpack
 ```
 
-`examples/BrightSinger.syllabenderpack` is the default recorded character voice. Its processed assets are MIT licensed by the source performer, AnikIslam7. Raw performances remain private and are excluded by `.gitignore`; maintainers can reproducibly prepare authorized local source WAVs with `tools/prepare_recorded_voice.py` and NumPy.
+`examples/BrightSinger.syllabenderpack` is the default recorded character voice. Its processed assets are MIT licensed by the source performer, AnikIslam7. Raw performances remain private and are excluded by `.gitignore`; maintainers can reproducibly prepare authorized local source WAVs with `tools/prepare_recorded_voice.py` and NumPy. The preparation pass applies conservative denoising, gentle pitch correction, youthful formant shaping, warm EQ, and soft compression. At playback, Syllabender uses pitch-synchronous overlap/add for sustains so guitar pitch changes do not drag the singer's formants up and down like an ordinary sampler.
 
 Never package extracted commercial samples, character voices, model weights, or other assets without a license that explicitly allows redistribution.

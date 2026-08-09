@@ -29,7 +29,6 @@ public:
 
 private:
   static double snapFrequency(double frequencyHz);
-  static double vocalRegisterMultiplier(double frequencyHz);
 
   double mSampleRate = 48000.0;
   OnsetDetector mOnset;
@@ -43,11 +42,11 @@ private:
   double mConfidence = 0.0;
   int mDropoutSamples = 0;
   int mPendingOnsetSamples = 0;
-  double mRegisterMultiplier = 1.0;
   bool mPendingOnset = false;
   bool mVoiceActive = false;
 
   std::atomic<double> mSnapshotFrequency{0.0};
+  std::atomic<double> mSnapshotVoiceFrequency{0.0};
   std::atomic<double> mSnapshotConfidence{0.0};
   std::atomic<double> mSnapshotLevel{0.0};
   std::atomic<double> mSnapshotCents{0.0};

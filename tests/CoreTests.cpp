@@ -46,6 +46,41 @@ double centsBetween(double actual, double expected) {
   return 1200.0 * std::log2(actual / expected);
 }
 
+double estimateFrequencyNear(const std::vector<double>& samples, double expected, double sampleRate) {
+  const int first = static_cast<int>(samples.size() / 2);
+  const int lowLag = std::max(2, static_cast<int>(std::floor(sampleRate / (expected * 1.08))));
+  const int highLag = std::min(first - 1, static_cast<int>(std::ceil(sampleRate / (expected * 0.92))));
+  double bestCorrelation = -1.0;
+  int bestLag = lowLag;
+  std::vector<double> correlations(static_cast<std::size_t>(highLag - lowLag + 1));
+  for (int lag = lowLag; lag <= highLag; ++lag) {
+    double product = 0.0;
+    double firstEnergy = 0.0;
+    double secondEnergy = 0.0;
+    for (int index = first + lag; index < static_cast<int>(samples.size()); ++index) {
+      product += samples[index] * samples[index - lag];
+      firstEnergy += samples[index] * samples[index];
+      secondEnergy += samples[index - lag] * samples[index - lag];
+    }
+    const double correlation = product / std::sqrt(firstEnergy * secondEnergy + 1.0e-20);
+    correlations[static_cast<std::size_t>(lag - lowLag)] = correlation;
+    if (correlation > bestCorrelation) {
+      bestCorrelation = correlation;
+      bestLag = lag;
+    }
+  }
+  double refinedLag = static_cast<double>(bestLag);
+  if (bestLag > lowLag && bestLag < highLag) {
+    const double left = correlations[static_cast<std::size_t>(bestLag - lowLag - 1)];
+    const double center = correlations[static_cast<std::size_t>(bestLag - lowLag)];
+    const double right = correlations[static_cast<std::size_t>(bestLag - lowLag + 1)];
+    const double curvature = left - 2.0 * center + right;
+    if (std::abs(curvature) > 1.0e-12)
+      refinedLag += 0.5 * (left - right) / curvature;
+  }
+  return sampleRate / refinedLag;
+}
+
 void appendU16(std::vector<std::uint8_t>& bytes, std::uint16_t value) {
   bytes.push_back(static_cast<std::uint8_t>(value));
   bytes.push_back(static_cast<std::uint8_t>(value >> 8u));
@@ -369,6 +404,45 @@ void testRecordedSingerEngine() {
     energy += output[index] * output[index];
   check(energy > 0.01, "recorded singer produces sustained output");
   check(engine.snapshot().token == syllabender::Token::Nya, "recorded singer selects the requested syllable");
+
+  const std::array<double, 8> ascending = {196.0, 246.941651, 311.126984, 369.994423,
+                                           391.995436, 415.304698, 493.883301, 622.253967};
+  double previousVoicePitch = 0.0;
+  for (const double expected : ascending) {
+    syllabender::SyllabenderEngine sweepEngine;
+    sweepEngine.prepare(48000.0, 64);
+    sweepEngine.setVoicePack(&*loaded.pack);
+    std::vector<double> sweepInput(14000);
+    std::vector<double> sweepOutput(14000);
+    for (int index = 0; index < static_cast<int>(sweepInput.size()); ++index) {
+      const double envelope = std::min(1.0, index / 64.0);
+      sweepInput[index] = envelope * 0.7 * std::sin(2.0 * 3.14159265358979323846 * expected * index / 48000.0);
+    }
+    const double* sweepInputs[] = {sweepInput.data()};
+    double* sweepOutputs[] = {sweepOutput.data()};
+    sweepEngine.process(sweepInputs, sweepOutputs, 1, 1, static_cast<int>(sweepInput.size()), parameters);
+    const double actual = sweepEngine.snapshot().voiceFrequencyHz;
+    check(actual > previousVoicePitch,
+          "recorded voice pitch is strictly monotonic at " + std::to_string(expected) + " Hz");
+    check(std::abs(centsBetween(actual, expected)) <= 25.0,
+          "recorded voice preserves guitar register at " + std::to_string(expected) + " Hz");
+    previousVoicePitch = actual;
+  }
+
+  for (const double expected : {110.0, 220.0, 440.0, 880.0}) {
+    syllabender::SampleVoice voice;
+    voice.prepare(48000.0);
+    voice.setPack(&*loaded.pack);
+    voice.noteOn(syllabender::Token::Ah, expected, 1.0);
+    parameters.attackMs = 0.0;
+    parameters.glideMs = 0.0;
+    std::vector<double> rendered(48000);
+    for (double& sample : rendered)
+      sample = voice.process(parameters);
+    const double measured = estimateFrequencyNear(rendered, expected, 48000.0);
+    check(std::abs(centsBetween(measured, expected)) <= 45.0,
+          "pitch-synchronous singer renders " + std::to_string(expected) + " Hz, got " + std::to_string(measured));
+  }
 #endif
 }
 

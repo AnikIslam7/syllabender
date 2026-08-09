@@ -25,9 +25,9 @@ void SyllabenderEngine::reset() {
   mConfidence = 0.0;
   mDropoutSamples = 0;
   mPendingOnsetSamples = 0;
-  mRegisterMultiplier = 1.0;
   mPendingOnset = false;
   mVoiceActive = false;
+  mSnapshotVoiceFrequency.store(0.0, std::memory_order_relaxed);
 }
 
 PhraseSequencer::ParseResult SyllabenderEngine::setPhrase(std::string_view phrase) { return mSequencer.setPhrase(phrase); }
@@ -52,15 +52,6 @@ void SyllabenderEngine::resetSequence() { mSequencer.reset(); }
 double SyllabenderEngine::snapFrequency(double frequencyHz) {
   const double midi = 69.0 + 12.0 * std::log2(frequencyHz / 440.0);
   return 440.0 * std::pow(2.0, (std::round(midi) - 69.0) / 12.0);
-}
-
-double SyllabenderEngine::vocalRegisterMultiplier(double frequencyHz) {
-  double multiplier = 1.0;
-  while (frequencyHz * multiplier < 196.0)
-    multiplier *= 2.0;
-  while (frequencyHz * multiplier > 391.995436)
-    multiplier *= 0.5;
-  return multiplier;
 }
 
 void SyllabenderEngine::process(const double* const* inputs, double* const* outputs, int inputChannels,
@@ -97,24 +88,23 @@ void SyllabenderEngine::process(const double* const* inputs, double* const* outp
     if (mPendingOnset && pitchValid) {
       const Token token = mSequencer.trigger(parameters.voiceMode);
       mUsingSampleVoice = mSampleVoice.hasToken(token);
-      mRegisterMultiplier = mUsingSampleVoice ? vocalRegisterMultiplier(trackedPitch) : 1.0;
-      const double controlledPitch = trackedPitch * mRegisterMultiplier;
       if (mUsingSampleVoice)
-        mSampleVoice.noteOn(token, controlledPitch, mOnset.envelope());
+        mSampleVoice.noteOn(token, trackedPitch, mOnset.envelope());
       else
-        mVoice.noteOn(token, controlledPitch, mOnset.envelope());
+        mVoice.noteOn(token, trackedPitch, mOnset.envelope());
       mSnapshotToken.store(static_cast<int>(token), std::memory_order_relaxed);
+      mSnapshotVoiceFrequency.store(trackedPitch, std::memory_order_relaxed);
       mPendingOnset = false;
       mDropoutSamples = 0;
       mVoiceActive = true;
     } else if (mVoiceActive) {
       if (pitchValid) {
         mDropoutSamples = 0;
-        const double controlledPitch = trackedPitch * mRegisterMultiplier;
         if (mUsingSampleVoice)
-          mSampleVoice.setTargetFrequency(controlledPitch);
+          mSampleVoice.setTargetFrequency(trackedPitch);
         else
-          mVoice.setTargetFrequency(controlledPitch);
+          mVoice.setTargetFrequency(trackedPitch);
+        mSnapshotVoiceFrequency.store(trackedPitch, std::memory_order_relaxed);
       } else if (++mDropoutSamples > static_cast<int>(0.300 * mSampleRate)) {
         mVoice.noteOff();
         mSampleVoice.noteOff();
@@ -143,6 +133,7 @@ void SyllabenderEngine::process(const double* const* inputs, double* const* outp
 TrackingSnapshot SyllabenderEngine::snapshot() const {
   TrackingSnapshot result;
   result.frequencyHz = mSnapshotFrequency.load(std::memory_order_relaxed);
+  result.voiceFrequencyHz = mSnapshotVoiceFrequency.load(std::memory_order_relaxed);
   result.confidence = mSnapshotConfidence.load(std::memory_order_relaxed);
   result.inputLevel = mSnapshotLevel.load(std::memory_order_relaxed);
   result.cents = mSnapshotCents.load(std::memory_order_relaxed);

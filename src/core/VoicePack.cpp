@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cstdint>
 #include <cstring>
+#include <cmath>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -327,6 +328,42 @@ std::vector<Token> parseGroup(const Json* groups, std::string_view name) {
   return result;
 }
 
+void preparePitchMarks(VoiceSample& sample) {
+  if (sample.sustain.size() < 4 || sample.sampleRate <= 0)
+    return;
+  const double rootHz = 440.0 * std::pow(2.0, (sample.rootMidi - 69.0) / 12.0);
+  const double expectedPeriod = static_cast<double>(sample.sampleRate) / rootHz;
+  const std::size_t margin = static_cast<std::size_t>(std::ceil(expectedPeriod * 2.2));
+  if (sample.loopEnd <= sample.loopStart + margin * 2)
+    return;
+
+  std::vector<std::size_t> crossings;
+  for (std::size_t index = sample.loopStart + margin; index + margin < sample.loopEnd; ++index) {
+    if (sample.sustain[index - 1] <= 0.0f && sample.sustain[index] > 0.0f)
+      crossings.push_back(index);
+  }
+  if (crossings.empty())
+    return;
+
+  sample.pitchMarks.push_back(crossings.front());
+  while (true) {
+    const double expected = static_cast<double>(sample.pitchMarks.back()) + expectedPeriod;
+    auto nearest = std::lower_bound(crossings.begin(), crossings.end(), static_cast<std::size_t>(expected));
+    std::size_t candidate = nearest == crossings.end() ? crossings.back() : *nearest;
+    if (nearest != crossings.begin()) {
+      const std::size_t previous = *std::prev(nearest);
+      if (std::abs(static_cast<double>(previous) - expected) < std::abs(static_cast<double>(candidate) - expected))
+        candidate = previous;
+    }
+    if (candidate <= sample.pitchMarks.back() || candidate + margin >= sample.loopEnd ||
+        std::abs(static_cast<double>(candidate) - expected) > expectedPeriod * 0.38)
+      break;
+    sample.pitchMarks.push_back(candidate);
+  }
+  if (sample.pitchMarks.size() < 4)
+    sample.pitchMarks.clear();
+}
+
 } // namespace
 
 const VoiceSample* VoicePack::sample(Token token) const {
@@ -458,6 +495,7 @@ VoicePackLoader::Result VoicePackLoader::load(const std::filesystem::path& bundl
       }
       sample.attack = std::move(attack->samples);
     }
+    preparePitchMarks(sample);
     pack.tokens[static_cast<std::size_t>(token)] = std::move(sample);
   }
 

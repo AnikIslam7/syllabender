@@ -66,6 +66,7 @@ struct EngineParameters {
 
 struct TrackingSnapshot {
   double frequencyHz = 0.0;
+  double voiceFrequencyHz = 0.0;
   double confidence = 0.0;
   double inputLevel = 0.0;
   double cents = 0.0;

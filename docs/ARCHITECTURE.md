@@ -11,7 +11,7 @@ flowchart LR
   E --> Q["Onset-gated syllable sequencer"]
   C --> Q
   Q --> P["Procedural formant voice"]
-  Q --> S["Preloaded sample voice"]
+  Q --> S["Pitch-synchronous sample voice"]
   P --> V["Voice envelope + level"]
   S --> V
   D --> O["Mix + output gain"]
@@ -34,9 +34,9 @@ The onset detector uses fast/slow envelope followers, a configurable input gate,
 
 The procedural engine combines a PolyBLEP band-limited glottal source, three resonators, deterministic noise, and token-specific consonant/nasal/plosive gestures. Formant shift moves resonances independently of guitar pitch.
 
-Sample packs play an optional attack followed by a cubic-interpolated, transposed sustain loop. A 30 ms transition blends the attack into the vowel, and the loop end crossfades into its start. Guitar pitches are octave-folded into a G3–G4 singer register at each picked onset; bends retain that onset's octave multiplier. Pack samples are mono and immutable after loading.
+Sample packs play an optional transposed attack followed by a pitch-synchronous overlap/add sustain. Positive-going cycle marks are prepared while the pack loads, outside the render callback; overlapping grains then change the sung fundamental while preserving the recorded vocal-tract shape. A 45 ms transition blends the attack into the sustain. Guitar pitch maps one-to-one across E2–E6, so an ascending performance cannot wrap down an octave at a singer-register boundary. Pack samples are mono and immutable after loading.
 
-Bright Singer is preprocessed offline from an original MIT-licensed performance. The deterministic preparation step profiles leading room noise, applies conservative spectral reduction and rumble removal, tunes each token to C4, applies the selected youthful formant profile, matches vowel RMS, and exports separate attack/sustain assets. The procedural voice remains available as Retro Robot.
+Bright Singer is preprocessed offline from an original MIT-licensed performance. The deterministic preparation step profiles leading room noise, applies conservative spectral reduction and rumble removal, gently corrects each token to C3, applies the selected youthful formant profile, adds broad warmth/upper-mid smoothing, matches vowel RMS, and exports separate attack/sustain assets. Keeping the source near its recorded pitch avoids the phasey damage of an offline octave shift. The procedural voice remains available as Retro Robot.
 
 ## State
 

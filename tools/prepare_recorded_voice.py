@@ -18,15 +18,15 @@ import numpy as np
 SAMPLE_RATE = 48_000
 FFT_SIZE = 2048
 HOP = 256
-TARGET_FREQUENCY = 261.625565  # C4 / MIDI 60
-TARGET_FORMANT_SHIFT = 5.0
+TARGET_FREQUENCY = 130.812783  # C3 / MIDI 48; close to the recorded performances
+TARGET_FORMANT_SHIFT = 4.0
 TARGET_RMS_DB = -18.0
 SUSTAIN_SECONDS = 1.6
 TOKENS = ("ah", "eh", "ee", "oh", "oo", "la", "li", "loo", "na", "nya", "ma", "pa", "ya")
 ATTACK_SECONDS = {
-    "ah": 0.26, "eh": 0.26, "ee": 0.26, "oh": 0.26, "oo": 0.26,
-    "la": 0.46, "li": 0.46, "loo": 0.46, "na": 0.52, "nya": 0.58,
-    "ma": 0.52, "pa": 0.46, "ya": 0.52,
+    "ah": 0.16, "eh": 0.16, "ee": 0.16, "oh": 0.16, "oo": 0.16,
+    "la": 0.22, "li": 0.22, "loo": 0.22, "na": 0.24, "nya": 0.28,
+    "ma": 0.24, "pa": 0.22, "ya": 0.24,
 }
 
 
@@ -108,10 +108,13 @@ def denoise(samples: np.ndarray, voice_start: int) -> np.ndarray:
     spectrum, window = stft(samples)
     magnitude = np.abs(spectrum)
     phase = np.angle(spectrum)
-    gain = np.clip(1.0 - 1.15 * noise_profile[:, None] / np.maximum(magnitude, 1e-9), 0.22, 1.0)
+    # Keep room tone preferable to the metallic modulation produced by heavy
+    # spectral subtraction. The recordings are already clean enough for a
+    # conservative pass.
+    gain = np.clip(1.0 - 0.62 * noise_profile[:, None] / np.maximum(magnitude, 1e-9), 0.58, 1.0)
     gain[1:-1] = (gain[:-2] + 2.0 * gain[1:-1] + gain[2:]) * 0.25
     for frame in range(1, gain.shape[1]):
-        gain[:, frame] = 0.72 * gain[:, frame - 1] + 0.28 * gain[:, frame]
+        gain[:, frame] = 0.84 * gain[:, frame - 1] + 0.16 * gain[:, frame]
     return istft(magnitude * gain * np.exp(1j * phase), window, len(samples))
 
 
@@ -207,48 +210,25 @@ def move_formants(samples: np.ndarray, semitones: float) -> np.ndarray:
     moved = np.empty_like(envelope)
     for frame in range(envelope.shape[1]):
         moved[:, frame] = np.interp(source_frequencies, frequencies, envelope[:, frame])
-    brightness = np.clip((frequencies / 1200.0) ** 0.10, 0.72, 1.22)[:, None]
-    return istft(residual * moved * brightness * np.exp(1j * phase), window, len(samples))
+    return istft(residual * moved * np.exp(1j * phase), window, len(samples))
 
 
-def stabilize_sustain(samples: np.ndarray) -> np.ndarray:
-    """Retimes individual vowel cycles to an exact C4 without freezing timbre."""
-    target_period = SAMPLE_RATE / TARGET_FREQUENCY
-    crossings = np.flatnonzero((samples[:-1] <= 0.0) & (samples[1:] > 0.0)) + 1
-    if len(crossings) < 4:
-        return samples
+def warm_tone(samples: np.ndarray) -> np.ndarray:
+    """Apply a broad warmth lift and gently tame nasal/raspy upper mids."""
+    spectrum, window = stft(samples)
+    frequencies = np.linspace(0.0, SAMPLE_RATE / 2.0, spectrum.shape[0])
+    safe = np.maximum(frequencies, 30.0)
+    warmth = 1.7 * np.exp(-0.5 * (np.log2(safe / 340.0) / 0.85) ** 2)
+    upper_mid_cut = -2.8 * np.exp(-0.5 * (np.log2(safe / 3800.0) / 0.72) ** 2)
+    air_tame = -3.5 / (1.0 + np.exp(-(frequencies - 7200.0) / 900.0))
+    gain = 10.0 ** ((warmth + upper_mid_cut + air_tame) / 20.0)
+    return istft(spectrum * gain[:, None], window, len(samples))
 
-    marks = [int(crossings[0])]
-    while marks[-1] + target_period * 1.35 < len(samples):
-        expected = marks[-1] + target_period
-        low = expected - target_period * 0.30
-        high = expected + target_period * 0.30
-        candidates = crossings[(crossings >= low) & (crossings <= high)]
-        if not len(candidates):
-            break
-        selected = int(candidates[np.argmin(np.abs(candidates - expected))])
-        if selected <= marks[-1]:
-            break
-        marks.append(selected)
-    if len(marks) < 4:
-        return samples
 
-    pieces = []
-    produced = 0
-    cycle_number = 0
-    source_cycle = 0
-    while produced < len(samples):
-        start = marks[source_cycle]
-        end = marks[source_cycle + 1]
-        cycle = samples[start:end + 1]
-        next_total = int(round((cycle_number + 1) * target_period))
-        cycle_length = max(1, next_total - produced)
-        positions = np.linspace(0.0, len(cycle) - 1.0, cycle_length, endpoint=False)
-        pieces.append(np.interp(positions, np.arange(len(cycle)), cycle))
-        produced += cycle_length
-        cycle_number += 1
-        source_cycle = (source_cycle + 1) % (len(marks) - 1)
-    return np.concatenate(pieces)[:len(samples)]
+def soft_compress(samples: np.ndarray) -> np.ndarray:
+    """Round peaks without the buzzy edge of a hard limiter."""
+    drive = 1.28
+    return np.tanh(samples * drive) / np.tanh(drive)
 
 
 def prepare(token: str, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
@@ -264,6 +244,7 @@ def prepare(token: str, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray, fl
     pitch_semitones = 12.0 * math.log2(TARGET_FREQUENCY / source_pitch)
     samples = pitch_shift(samples, pitch_semitones)
     samples = move_formants(samples, TARGET_FORMANT_SHIFT - pitch_semitones)
+    samples = warm_tone(samples)
 
     attack_frames = min(len(samples), int(ATTACK_SECONDS[token] * SAMPLE_RATE))
     sustain_start = min(max(attack_frames + int(0.18 * SAMPLE_RATE), int(0.78 * SAMPLE_RATE)),
@@ -272,12 +253,12 @@ def prepare(token: str, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray, fl
     sustain = samples[sustain_start:sustain_start + sustain_frames].copy()
     if len(sustain) < sustain_frames:
         sustain = np.pad(sustain, (0, sustain_frames - len(sustain)))
-    sustain = stabilize_sustain(sustain)
-
     sustain_rms = math.sqrt(float(np.mean(sustain * sustain)) + 1e-20)
     gain = (10.0 ** (TARGET_RMS_DB / 20.0)) / sustain_rms
     samples *= gain
     sustain *= gain
+    samples = soft_compress(samples)
+    sustain = soft_compress(sustain)
     peak = max(float(np.max(np.abs(samples))), float(np.max(np.abs(sustain))), 1e-9)
     if peak > 10.0 ** (-3.0 / 20.0):
         limiter_gain = (10.0 ** (-3.0 / 20.0)) / peak

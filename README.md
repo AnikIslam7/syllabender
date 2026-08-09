@@ -69,7 +69,7 @@ Outputs are placed in `build/macos-universal/out/`. Dependencies are checksum- o
 
 ## Voice packs
 
-**Bright Singer** is the default recorded voice. AnikIslam7 performed and MIT-licensed its original syllables; the published assets are denoised, tuned to C4, formant-shaped, level-matched, and divided into consonant attacks and loopable vowels. **Paper Robot** remains the deterministic procedural reference pack. Validate either with:
+**Bright Singer** is the default recorded voice. AnikIslam7 performed and MIT-licensed its original syllables; the published assets are gently denoised and tuned near their recorded C3 register, formant-shaped, warmed, level-matched, and divided into consonant attacks and pitch-synchronous vowels. **Paper Robot** remains the deterministic procedural reference pack. Validate either with:
 
 ```bash
 build/core-debug/syllabender_pack_tool validate path/to/Voice.syllabenderpack

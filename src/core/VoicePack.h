@@ -18,6 +18,8 @@ struct VoiceSample {
   std::size_t loopStart = 0;
   std::size_t loopEnd = 0;
   double gainDb = 0.0;
+  // Positive-going glottal-cycle candidates, prepared off the audio thread.
+  std::vector<std::size_t> pitchMarks;
 };
 
 struct VoicePack {
@@ -46,4 +48,3 @@ public:
 };
 
 } // namespace syllabender
-
