@@ -1,6 +1,6 @@
 # Third-party notices
 
-Syllabender's original source and bundled Paper Robot assets are MIT licensed. A build also incorporates the following pinned dependencies, whose own terms continue to apply.
+Syllabender's original source, Bright Singer performance/processed assets, and Paper Robot assets are MIT licensed. A build also incorporates the following pinned dependencies, whose own terms continue to apply.
 
 ## iPlug2
 

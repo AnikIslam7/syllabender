@@ -23,9 +23,11 @@ void SyllabenderEngine::reset() {
   mSequencer.reset();
   mLastPitchHz = 0.0;
   mConfidence = 0.0;
-  mUnvoicedSamples = 0;
+  mDropoutSamples = 0;
+  mPendingOnsetSamples = 0;
+  mRegisterMultiplier = 1.0;
   mPendingOnset = false;
-  mWasActive = false;
+  mVoiceActive = false;
 }
 
 PhraseSequencer::ParseResult SyllabenderEngine::setPhrase(std::string_view phrase) { return mSequencer.setPhrase(phrase); }
@@ -52,6 +54,15 @@ double SyllabenderEngine::snapFrequency(double frequencyHz) {
   return 440.0 * std::pow(2.0, (std::round(midi) - 69.0) / 12.0);
 }
 
+double SyllabenderEngine::vocalRegisterMultiplier(double frequencyHz) {
+  double multiplier = 1.0;
+  while (frequencyHz * multiplier < 196.0)
+    multiplier *= 2.0;
+  while (frequencyHz * multiplier > 391.995436)
+    multiplier *= 0.5;
+  return multiplier;
+}
+
 void SyllabenderEngine::process(const double* const* inputs, double* const* outputs, int inputChannels,
                                 int outputChannels, int frameCount, const EngineParameters& parameters) {
   const double directGain = std::clamp(parameters.directLevel, 0.0, 1.0);
@@ -66,8 +77,12 @@ void SyllabenderEngine::process(const double* const* inputs, double* const* outp
       mono /= static_cast<double>(inputChannels);
 
     const bool onset = mOnset.process(mono, parameters.sensitivity, parameters.gateDb);
-    if (onset)
+    if (onset) {
       mPendingOnset = true;
+      mPendingOnsetSamples = 0;
+    } else if (mPendingOnset && ++mPendingOnsetSamples > static_cast<int>(0.120 * mSampleRate)) {
+      mPendingOnset = false;
+    }
 
     const auto pitch = mPitch.process(mono);
     if (pitch.updated) {
@@ -77,30 +92,35 @@ void SyllabenderEngine::process(const double* const* inputs, double* const* outp
 
     const double requiredConfidence = 0.62 + (1.0 - std::clamp(parameters.sensitivity, 0.0, 1.0)) * 0.16;
     const bool pitchValid = mLastPitchHz >= kMinPitchHz && mLastPitchHz <= kMaxPitchHz && mConfidence >= requiredConfidence;
-    const bool voiced = mOnset.active() && pitchValid;
-    if (voiced) {
-      mUnvoicedSamples = 0;
-      const double controlledPitch = parameters.pitchMode == PitchMode::Snap ? snapFrequency(mLastPitchHz) : mLastPitchHz;
-      if (mPendingOnset || !mWasActive) {
-        const Token token = mSequencer.trigger(parameters.voiceMode);
-        mUsingSampleVoice = mSampleVoice.hasToken(token);
-        if (mUsingSampleVoice)
-          mSampleVoice.noteOn(token, controlledPitch, mOnset.envelope());
-        else
-          mVoice.noteOn(token, controlledPitch, mOnset.envelope());
-        mSnapshotToken.store(static_cast<int>(token), std::memory_order_relaxed);
-        mPendingOnset = false;
-      } else {
+    const double trackedPitch = parameters.pitchMode == PitchMode::Snap ? snapFrequency(mLastPitchHz) : mLastPitchHz;
+
+    if (mPendingOnset && pitchValid) {
+      const Token token = mSequencer.trigger(parameters.voiceMode);
+      mUsingSampleVoice = mSampleVoice.hasToken(token);
+      mRegisterMultiplier = mUsingSampleVoice ? vocalRegisterMultiplier(trackedPitch) : 1.0;
+      const double controlledPitch = trackedPitch * mRegisterMultiplier;
+      if (mUsingSampleVoice)
+        mSampleVoice.noteOn(token, controlledPitch, mOnset.envelope());
+      else
+        mVoice.noteOn(token, controlledPitch, mOnset.envelope());
+      mSnapshotToken.store(static_cast<int>(token), std::memory_order_relaxed);
+      mPendingOnset = false;
+      mDropoutSamples = 0;
+      mVoiceActive = true;
+    } else if (mVoiceActive) {
+      if (pitchValid) {
+        mDropoutSamples = 0;
+        const double controlledPitch = trackedPitch * mRegisterMultiplier;
         if (mUsingSampleVoice)
           mSampleVoice.setTargetFrequency(controlledPitch);
         else
           mVoice.setTargetFrequency(controlledPitch);
+      } else if (++mDropoutSamples > static_cast<int>(0.300 * mSampleRate)) {
+        mVoice.noteOff();
+        mSampleVoice.noteOff();
+        mVoiceActive = false;
       }
-    } else if (++mUnvoicedSamples > static_cast<int>(0.085 * mSampleRate)) {
-      mVoice.noteOff();
-      mSampleVoice.noteOff();
     }
-    mWasActive = voiced;
 
     const double vocal = mUsingSampleVoice ? mSampleVoice.process(parameters) : mVoice.process(parameters);
     for (int channel = 0; channel < outputChannels; ++channel) {
@@ -116,7 +136,7 @@ void SyllabenderEngine::process(const double* const* inputs, double* const* outp
   mSnapshotConfidence.store(mConfidence, std::memory_order_relaxed);
   mSnapshotLevel.store(mOnset.envelope(), std::memory_order_relaxed);
   mSnapshotCents.store(cents, std::memory_order_relaxed);
-  mSnapshotVoiced.store(mWasActive, std::memory_order_relaxed);
+  mSnapshotVoiced.store(mVoiceActive, std::memory_order_relaxed);
   mSnapshotOverload.store(mOnset.overload(), std::memory_order_relaxed);
 }
 

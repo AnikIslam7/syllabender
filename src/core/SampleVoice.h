@@ -17,7 +17,7 @@ public:
   double process(const EngineParameters& parameters);
 
 private:
-  static double readLinear(const std::vector<float>& samples, double position);
+  static double readCubic(const std::vector<float>& samples, double position);
 
   const VoicePack* mPack = nullptr;
   const VoiceSample* mSample = nullptr;
@@ -32,4 +32,3 @@ private:
 };
 
 } // namespace syllabender
-

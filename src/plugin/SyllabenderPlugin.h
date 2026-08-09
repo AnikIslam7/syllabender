@@ -67,6 +67,7 @@ public:
   void chooseVoicePack(IGraphics* graphics);
   void showVoicePackMenu(IControl* caller);
   void useBuiltInVoice();
+  void useBundledVoice();
   void revealVoicePackFolder(IGraphics* graphics);
 
 private:
@@ -74,19 +75,21 @@ private:
   std::filesystem::path voicePackRoot() const;
   void importVoicePack(const std::filesystem::path& path);
   bool activateInstalledPack(const char* id, const char* version);
+  bool loadBundledVoice();
   void setPackStatus(const char* status);
 
   syllabender::SyllabenderEngine mEngine;
   WDL_String mPhraseText{"la nya ah"};
-  WDL_String mSelectedPackID{"builtin"};
+  WDL_String mSelectedPackID{"io.github.anikislam7.syllabender.brightsinger"};
   WDL_String mSelectedPackVersion{"1.0.0"};
-  WDL_String mPackStatus{"Built-in procedural voice"};
+  WDL_String mPackStatus{"Bright Singer · 1.0.0"};
   WDL_String mPhraseStatus{"3 ready · supports all 13 tokens"};
   WDL_String mSupportedTokens{"supports all 13 tokens"};
   std::uint32_t mRandomSeed = 0x51A6B3D2u;
   bool mTransportWasRunning = false;
 
   std::vector<std::shared_ptr<const syllabender::VoicePack>> mOwnedPacks;
+  std::shared_ptr<const syllabender::VoicePack> mBundledPack;
   std::unique_ptr<IPopupMenu> mPackMenu;
   std::vector<std::pair<std::string, std::string>> mPackMenuIDs;
   std::atomic<const syllabender::VoicePack*> mPendingPack{nullptr};

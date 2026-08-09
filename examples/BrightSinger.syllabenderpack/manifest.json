@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "io.github.anikislam7.syllabender.brightsinger",
+  "name": "Bright Singer",
+  "version": "1.0.0",
+  "author": "AnikIslam7",
+  "license": "MIT",
+  "tokens": {
+    "ah":  { "attack": "samples/ah-attack.wav",  "sustain": "samples/ah-sustain.wav",  "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
+    "eh":  { "attack": "samples/eh-attack.wav",  "sustain": "samples/eh-sustain.wav",  "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
+    "ee":  { "attack": "samples/ee-attack.wav",  "sustain": "samples/ee-sustain.wav",  "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
+    "oh":  { "attack": "samples/oh-attack.wav",  "sustain": "samples/oh-sustain.wav",  "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
+    "oo":  { "attack": "samples/oo-attack.wav",  "sustain": "samples/oo-sustain.wav",  "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
+    "la":  { "attack": "samples/la-attack.wav",  "sustain": "samples/la-sustain.wav",  "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
+    "li":  { "attack": "samples/li-attack.wav",  "sustain": "samples/li-sustain.wav",  "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
+    "loo": { "attack": "samples/loo-attack.wav", "sustain": "samples/loo-sustain.wav", "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
+    "na":  { "attack": "samples/na-attack.wav",  "sustain": "samples/na-sustain.wav",  "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
+    "nya": { "attack": "samples/nya-attack.wav", "sustain": "samples/nya-sustain.wav", "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
+    "ma":  { "attack": "samples/ma-attack.wav",  "sustain": "samples/ma-sustain.wav",  "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
+    "pa":  { "attack": "samples/pa-attack.wav",  "sustain": "samples/pa-sustain.wav",  "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
+    "ya":  { "attack": "samples/ya-attack.wav",  "sustain": "samples/ya-sustain.wav",  "root_note": 60, "loop_start": 0, "loop_end": 76800, "gain_db": 0 }
+  },
+  "groups": {
+    "scat": ["la", "li", "loo", "ah", "pa"],
+    "random": ["ah", "eh", "ee", "oh", "oo", "la", "li", "loo", "na", "nya", "ma", "pa", "ya"]
+  }
+}

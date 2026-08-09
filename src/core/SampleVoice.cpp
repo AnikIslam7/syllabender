@@ -47,13 +47,20 @@ void SampleVoice::setTargetFrequency(double frequencyHz) {
   mTargetFrequency = std::clamp(frequencyHz, kMinPitchHz, kMaxPitchHz);
 }
 
-double SampleVoice::readLinear(const std::vector<float>& samples, double position) {
+double SampleVoice::readCubic(const std::vector<float>& samples, double position) {
   if (samples.empty())
     return 0.0;
-  const auto first = static_cast<std::size_t>(std::max(0.0, std::floor(position)));
-  const auto second = std::min(first + 1, samples.size() - 1);
-  const double fraction = position - std::floor(position);
-  return samples[std::min(first, samples.size() - 1)] * (1.0 - fraction) + samples[second] * fraction;
+  const double bounded = std::clamp(position, 0.0, static_cast<double>(samples.size() - 1));
+  const auto index = static_cast<std::size_t>(std::floor(bounded));
+  const double fraction = bounded - std::floor(bounded);
+  const double y0 = samples[index > 0 ? index - 1 : index];
+  const double y1 = samples[index];
+  const double y2 = samples[std::min(index + 1, samples.size() - 1)];
+  const double y3 = samples[std::min(index + 2, samples.size() - 1)];
+  const double a0 = -0.5 * y0 + 1.5 * y1 - 1.5 * y2 + 0.5 * y3;
+  const double a1 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+  const double a2 = -0.5 * y0 + 0.5 * y2;
+  return ((a0 * fraction + a1) * fraction + a2) * fraction + y1;
 }
 
 double SampleVoice::process(const EngineParameters& parameters) {
@@ -74,22 +81,30 @@ double SampleVoice::process(const EngineParameters& parameters) {
 
   double value = 0.0;
   if (mPlayingAttack) {
-    value = readLinear(mSample->attack, mPosition);
+    value = readCubic(mSample->attack, mPosition);
+    const double crossfadeLength = std::min(mSample->sampleRate * 0.030,
+                                            static_cast<double>(mSample->attack.size()) * 0.25);
+    const double crossfadeStart = static_cast<double>(mSample->attack.size()) - crossfadeLength;
+    if (crossfadeLength > 1.0 && mPosition >= crossfadeStart) {
+      const double sustainPosition = mPosition - crossfadeStart;
+      const double mix = std::clamp(sustainPosition / crossfadeLength, 0.0, 1.0);
+      value = value * (1.0 - mix) + readCubic(mSample->sustain, sustainPosition) * mix;
+    }
     mPosition += ratio;
     if (mPosition >= mSample->attack.size()) {
       mPlayingAttack = false;
-      mPosition = 0.0;
+      mPosition = std::max(0.0, mPosition - crossfadeStart);
     }
   } else {
-    value = readLinear(mSample->sustain, mPosition);
+    value = readCubic(mSample->sustain, mPosition);
     const double loopStart = static_cast<double>(mSample->loopStart);
     const double loopEnd = static_cast<double>(mSample->loopEnd);
     const double loopLength = loopEnd - loopStart;
-    const double crossfadeLength = std::min(256.0, loopLength * 0.25);
+    const double crossfadeLength = std::min(mSample->sampleRate * 0.030, loopLength * 0.25);
     if (crossfadeLength > 1.0 && mPosition >= loopEnd - crossfadeLength) {
       const double mix = std::clamp((mPosition - (loopEnd - crossfadeLength)) / crossfadeLength, 0.0, 1.0);
       const double wrappedPosition = loopStart + (mPosition - (loopEnd - crossfadeLength));
-      value = value * (1.0 - mix) + readLinear(mSample->sustain, wrappedPosition) * mix;
+      value = value * (1.0 - mix) + readCubic(mSample->sustain, wrappedPosition) * mix;
     }
     mPosition += ratio;
     if (mPosition >= loopEnd)

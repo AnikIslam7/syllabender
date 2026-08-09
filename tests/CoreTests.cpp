@@ -2,6 +2,7 @@
 #include "core/PhraseSequencer.h"
 #include "core/PitchTracker.h"
 #include "core/ProceduralVoice.h"
+#include "core/SampleVoice.h"
 #include "core/SyllabenderEngine.h"
 #include "core/VoicePack.h"
 
@@ -155,6 +156,7 @@ void testVoicePack() {
     "license": "MIT",
     "tokens": {
       "ah": {
+        "attack": "samples/ah.wav",
         "sustain": "samples/ah.wav",
         "root_note": 60,
         "loop_start": 512,
@@ -174,6 +176,25 @@ void testVoicePack() {
   if (loaded) {
     check(loaded.pack->id == "io.github.anikislam7.examplebot", "voice pack metadata loads");
     check(loaded.pack->sample(syllabender::Token::Ah) != nullptr, "voice pack token loads");
+    syllabender::SampleVoice voice;
+    syllabender::EngineParameters parameters;
+    voice.prepare(48000.0);
+    voice.setPack(&*loaded.pack);
+    voice.noteOn(syllabender::Token::Ah, 261.625565, 1.0);
+    double energy = 0.0;
+    double maximumJump = 0.0;
+    double previous = 0.0;
+    bool finite = true;
+    for (int index = 0; index < 48000; ++index) {
+      const double sample = voice.process(parameters);
+      finite = finite && std::isfinite(sample);
+      if (index > 12000) energy += sample * sample;
+      maximumJump = std::max(maximumJump, std::abs(sample - previous));
+      previous = sample;
+    }
+    check(finite, "sample voice output remains finite");
+    check(energy > 0.01, "sample voice sustains after its attack sample");
+    check(maximumJump < 0.8, "attack and sustain transitions remain bounded");
   }
 
   const std::string hostile = R"JSON({
@@ -287,6 +308,70 @@ void testEngineLatencyAndLegato() {
         "E2 first output is within 65 ms (measured " + std::to_string(lowLatencyMs) + " ms)");
 }
 
+void testEngineConfidenceHold() {
+  constexpr double sampleRate = 48000.0;
+  syllabender::SyllabenderEngine engine;
+  engine.prepare(sampleRate, 64);
+  syllabender::EngineParameters parameters;
+  parameters.gateDb = -60.0;
+  parameters.sensitivity = 0.8;
+
+  auto render = [&](int frames, bool tone) {
+    std::vector<double> input(frames);
+    std::vector<double> output(frames);
+    for (int index = 0; index < frames; ++index)
+      input[index] = tone ? 0.7 * std::sin(2.0 * 3.14159265358979323846 * 220.0 * index / sampleRate) : 0.0;
+    const double* inputs[] = {input.data()};
+    double* outputs[] = {output.data()};
+    engine.process(inputs, outputs, 1, 1, frames, parameters);
+  };
+
+  render(12000, true);
+  check(engine.snapshot().voiced, "voice becomes active for a tracked note");
+  render(7200, false);
+  check(engine.snapshot().voiced, "voice survives a 150 ms tracking dropout");
+  render(12000, false);
+  check(!engine.snapshot().voiced, "voice releases after the bounded confidence hold");
+}
+
+void testRecordedSingerEngine() {
+#ifdef SYLLABENDER_SOURCE_DIR
+  const auto loaded = syllabender::VoicePackLoader::load(
+    std::filesystem::path(SYLLABENDER_SOURCE_DIR) / "examples" / "BrightSinger.syllabenderpack");
+  check(static_cast<bool>(loaded), "bundled recorded singer loads for engine test: " + loaded.error);
+  if (!loaded)
+    return;
+
+  syllabender::SyllabenderEngine engine;
+  engine.prepare(48000.0, 64);
+  engine.setVoicePack(&*loaded.pack);
+  syllabender::EngineParameters parameters;
+  parameters.voiceMode = syllabender::VoiceMode::Nya;
+  parameters.gateDb = -60.0;
+  parameters.sensitivity = 0.8;
+
+  std::vector<double> input(48000);
+  std::vector<double> output(48000);
+  for (int index = 0; index < 48000; ++index) {
+    const double envelope = std::min(1.0, index / 64.0);
+    input[index] = envelope * 0.7 * std::sin(2.0 * 3.14159265358979323846 * 110.0 * index / 48000.0);
+  }
+  const double* inputs[] = {input.data()};
+  double* outputs[] = {output.data()};
+  gAllocationCount.store(0, std::memory_order_relaxed);
+  gTrackAllocations.store(true, std::memory_order_release);
+  engine.process(inputs, outputs, 1, 1, static_cast<int>(input.size()), parameters);
+  gTrackAllocations.store(false, std::memory_order_release);
+  check(gAllocationCount.load(std::memory_order_relaxed) == 0,
+        "recorded singer render performs no heap allocations");
+  double energy = 0.0;
+  for (int index = 12000; index < 44000; ++index)
+    energy += output[index] * output[index];
+  check(energy > 0.01, "recorded singer produces sustained output");
+  check(engine.snapshot().token == syllabender::Token::Nya, "recorded singer selects the requested syllable");
+#endif
+}
+
 } // namespace
 
 int main() {
@@ -303,6 +388,8 @@ int main() {
   testVoicePack();
   testEngineProducesVoice();
   testEngineLatencyAndLegato();
+  testEngineConfidenceHold();
+  testRecordedSingerEngine();
 
   if (failures == 0) {
     std::cout << "All Syllabender core tests passed.\n";

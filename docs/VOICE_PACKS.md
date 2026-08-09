@@ -11,7 +11,7 @@ A Syllabender voice pack is a directory whose name ends in `.syllabenderpack`. I
 - Put noisy consonant attacks before the stable loop region.
 - Keep the complete unpacked bundle below 128 MB.
 
-Playback uses linear interpolation, pitch transposition, and a short loop-boundary crossfade. A clean, stable sustain still gives the best result.
+Playback uses cubic interpolation, singer-register pitch transposition, a 30 ms attack-to-sustain blend, and a 30 ms loop-boundary crossfade. A clean, stable sustain still gives the best result.
 
 ## Manifest schema version 1
 
@@ -60,12 +60,14 @@ build/core-debug/syllabender_pack_tool validate MyVoice.syllabenderpack
 
 Validation is atomic. Syllabender rejects malformed JSON, duplicate JSON keys, unknown tokens, missing assets, absolute/traversal paths, symlinks, invalid encodings, stereo files, bad sample rates, invalid loop bounds, excessive size, and duplicate installed pack IDs before it activates anything.
 
-## Example pack
+## Included packs
 
 `examples/PaperRobot.syllabenderpack` is a complete MIT-licensed reference. Its samples are deterministic renders of Syllabender's own procedural engine. Recreate them with:
 
 ```bash
 build/core-debug/syllabender_pack_tool render-example examples/PaperRobot.syllabenderpack
 ```
+
+`examples/BrightSinger.syllabenderpack` is the default recorded character voice. Its processed assets are MIT licensed by the source performer, AnikIslam7. Raw performances remain private and are excluded by `.gitignore`; maintainers can reproducibly prepare authorized local source WAVs with `tools/prepare_recorded_voice.py` and NumPy.
 
 Never package extracted commercial samples, character voices, model weights, or other assets without a license that explicitly allows redistribution.

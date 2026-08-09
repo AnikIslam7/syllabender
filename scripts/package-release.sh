@@ -7,13 +7,16 @@ VERSION="${1:-1.0.0}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.-]+)?$ ]] || { echo "Invalid semantic version: $VERSION" >&2; exit 1; }
 BUILD_DIR="$PROJECT_DIR/build/macos-universal/out"
 DIST_ROOT="$PROJECT_DIR/dist"
-PACKAGE_DIR="$DIST_ROOT/Syllabender-$VERSION-macOS"
+STAGING_ROOT="$(mktemp -d /private/tmp/syllabender-package.XXXXXX)"
+trap 'rm -rf "$STAGING_ROOT"' EXIT
+PACKAGE_DIR="$STAGING_ROOT/Syllabender-$VERSION-macOS"
+DIST_PACKAGE_DIR="$DIST_ROOT/Syllabender-$VERSION-macOS"
+STAGING_ZIP="$STAGING_ROOT/Syllabender-$VERSION-macOS.zip"
 
 for bundle in Syllabender.app Syllabender.component Syllabender.vst3; do
   [[ -d "$BUILD_DIR/$bundle" ]] || { echo "Build artifact missing: $BUILD_DIR/$bundle" >&2; exit 1; }
 done
 
-rm -rf "$PACKAGE_DIR"
 mkdir -p "$PACKAGE_DIR/artifacts"
 for bundle in Syllabender.app Syllabender.component Syllabender.vst3; do
   /bin/cp -R -X "$BUILD_DIR/$bundle" "$PACKAGE_DIR/artifacts/$bundle"
@@ -38,6 +41,12 @@ chmod +x "$PACKAGE_DIR/install-macos.sh"
 )
 
 mkdir -p "$DIST_ROOT"
-ditto -c -k --norsrc --noextattr --keepParent "$PACKAGE_DIR" "$DIST_ROOT/Syllabender-$VERSION-macOS.zip"
-shasum -a 256 "$DIST_ROOT/Syllabender-$VERSION-macOS.zip" > "$DIST_ROOT/Syllabender-$VERSION-macOS.zip.sha256"
+ditto -c -k --norsrc --noextattr --keepParent "$PACKAGE_DIR" "$STAGING_ZIP"
+/bin/cp -X "$STAGING_ZIP" "$DIST_ROOT/Syllabender-$VERSION-macOS.zip"
+rm -rf "$DIST_PACKAGE_DIR"
+/bin/cp -R -X "$PACKAGE_DIR" "$DIST_PACKAGE_DIR"
+(
+  cd "$DIST_ROOT"
+  shasum -a 256 "Syllabender-$VERSION-macOS.zip" > "Syllabender-$VERSION-macOS.zip.sha256"
+)
 echo "Created $DIST_ROOT/Syllabender-$VERSION-macOS.zip"

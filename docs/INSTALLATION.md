@@ -34,7 +34,7 @@ codesign --force --deep --sign - "$HOME/Library/Audio/Plug-Ins/VST3/Syllabender.
 
 Restart Logic Pro after installation. If the Audio Unit does not appear, run `killall -9 AudioComponentRegistrar`, restart Logic, and check Logic Pro → Settings → Plug-in Manager.
 
-The release also includes `VoicePacks/PaperRobot.syllabenderpack`. Use the plug-in's **Import** button to install this optional MIT-licensed example.
+Bright Singer is embedded in every application and plug-in bundle and loads by default. The release also includes `VoicePacks/PaperRobot.syllabenderpack`; use **Import** to install that optional procedural example.
 
 ## Removal
 

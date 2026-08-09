@@ -1,10 +1,12 @@
 #include "core/SyllabenderEngine.h"
+#include "core/VoicePack.h"
 
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <filesystem>
 
 int main() {
   constexpr double sampleRate = 48000.0;
@@ -14,6 +16,15 @@ int main() {
 
   syllabender::SyllabenderEngine engine;
   engine.prepare(sampleRate, blockSize);
+#ifdef SYLLABENDER_SOURCE_DIR
+  const auto singer = syllabender::VoicePackLoader::load(
+    std::filesystem::path(SYLLABENDER_SOURCE_DIR) / "examples" / "BrightSinger.syllabenderpack");
+  if (!singer) {
+    std::cerr << "Could not load Bright Singer benchmark pack: " << singer.error << '\n';
+    return 2;
+  }
+  engine.setVoicePack(&*singer.pack);
+#endif
   syllabender::EngineParameters parameters;
   parameters.voiceMode = syllabender::VoiceMode::Scat;
   parameters.sensitivity = 0.65;
@@ -43,6 +54,7 @@ int main() {
   const double singleCorePercent = elapsed / seconds * 100.0;
   std::cout << std::fixed << std::setprecision(2)
             << "Processed " << seconds << " seconds at 48 kHz / 64 samples in " << elapsed << " seconds\n"
+            << "Voice path: Bright Singer recorded sample engine\n"
             << realtimeMultiple << "x real time; approximately " << singleCorePercent << "% of one CPU core\n";
   return singleCorePercent < 5.0 ? 0 : 1;
 }

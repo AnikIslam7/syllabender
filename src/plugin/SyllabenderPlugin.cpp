@@ -114,7 +114,7 @@ SyllabenderPlugin::SyllabenderPlugin(const InstanceInfo& info)
   GetParam(kParamBrightness)->InitDouble("Brightness", 65.0, 0.0, 100.0, 0.1, "%");
   GetParam(kParamBreath)->InitDouble("Breath", 15.0, 0.0, 100.0, 0.1, "%");
   GetParam(kParamAttack)->InitDouble("Voice Attack", 8.0, 0.0, 80.0, 0.1, "ms");
-  GetParam(kParamRelease)->InitDouble("Voice Release", 120.0, 20.0, 500.0, 0.1, "ms");
+  GetParam(kParamRelease)->InitDouble("Voice Release", 260.0, 20.0, 500.0, 0.1, "ms");
   GetParam(kParamDirect)->InitDouble("Direct", 0.0, 0.0, 100.0, 0.1, "%");
   GetParam(kParamVoiceLevel)->InitDouble("Voice Level", -3.0, -24.0, 6.0, 0.1, "dB");
   GetParam(kParamOutput)->InitDouble("Output", 0.0, -24.0, 6.0, 0.1, "dB");
@@ -122,13 +122,17 @@ SyllabenderPlugin::SyllabenderPlugin(const InstanceInfo& info)
 
   mEngine.setPhrase(mPhraseText.Get());
   mEngine.setRandomSeed(mRandomSeed);
+  if (!loadBundledVoice()) {
+    mSelectedPackID.Set("builtin");
+    mPackStatus.Set("Bright Singer unavailable — using Retro Robot");
+  }
 
-  MakePreset("Soft Ahh", 0, 0, 55., -45., 25., 0., 55., 10., 14., 160., 0., -5., 0., 1);
-  MakePreset("Bright Lah", 1, 0, 60., -45., 15., 2., 78., 12., 7., 110., 0., -3., 0., 1);
-  MakePreset("Nya Lead", 2, 1, 68., -48., 8., 4., 82., 8., 4., 85., 0., -2., 0., 1);
-  MakePreset("Scat Bot", 3, 0, 62., -46., 18., 1., 70., 18., 6., 100., 0., -3., 0., 1);
-  MakePreset("Random Friend", 4, 1, 65., -47., 5., 3., 75., 20., 5., 90., 0., -4., 0., 1);
-  MakePreset("Phrase Singer", 5, 0, 60., -46., 20., 0., 65., 15., 8., 120., 0., -3., 0., 1);
+  MakePreset("Soft Ahh", 0, 0, 55., -45., 25., 0., 55., 10., 14., 300., 0., -5., 0., 1);
+  MakePreset("Bright Lah", 1, 0, 60., -45., 15., 2., 78., 12., 7., 260., 0., -3., 0., 1);
+  MakePreset("Nya Lead", 2, 1, 68., -48., 8., 4., 82., 8., 4., 220., 0., -2., 0., 1);
+  MakePreset("Scat Bot", 3, 0, 62., -46., 18., 1., 70., 18., 6., 240., 0., -3., 0., 1);
+  MakePreset("Random Friend", 4, 1, 65., -47., 5., 3., 75., 20., 5., 220., 0., -4., 0., 1);
+  MakePreset("Phrase Singer", 5, 0, 60., -46., 20., 0., 65., 15., 8., 280., 0., -3., 0., 1);
 
 #if IPLUG_EDITOR
   mMakeGraphicsFunc = [&]() {
@@ -168,7 +172,7 @@ SyllabenderPlugin::SyllabenderPlugin(const InstanceInfo& info)
     const IRECT center = middle.GetReducedFromLeft(198.0f).GetReducedFromRight(250.0f);
     const IRECT right = middle.GetFromRight(240.0f);
 
-    graphics->AttachControl(new IVMenuButtonControl(left.GetFromTop(68.0f), kParamVoiceMode, "VOICE MODE", style));
+    graphics->AttachControl(new IVMenuButtonControl(left.GetFromTop(68.0f), kParamVoiceMode, "SYLLABLE MODE", style));
     graphics->AttachControl(new IVSwitchControl(left.GetFromBottom(52.0f), kParamPitchMode, "PITCH", style));
     graphics->AttachControl(new MascotControl(center, *this), kCtrlTagMascot);
 
@@ -290,8 +294,10 @@ int SyllabenderPlugin::UnserializeState(const IByteChunk& chunk, int startPos) {
   mEngine.setRandomSeed(mRandomSeed);
   if (std::strcmp(mSelectedPackID.Get(), "builtin") == 0)
     mPendingBuiltIn.store(true, std::memory_order_release);
+  else if (std::strcmp(mSelectedPackID.Get(), "io.github.anikislam7.syllabender.brightsinger") == 0)
+    useBundledVoice();
   else if (!activateInstalledPack(mSelectedPackID.Get(), mSelectedPackVersion.Get()))
-    setPackStatus("Missing pack — using built-in");
+    setPackStatus("Missing pack — using Bright Singer");
   return UnserializeParams(chunk, startPos);
 }
 
@@ -359,6 +365,25 @@ std::filesystem::path SyllabenderPlugin::voicePackRoot() const {
   return std::filesystem::path(applicationSupport.Get()) / "Syllabender" / "VoicePacks";
 }
 
+bool SyllabenderPlugin::loadBundledVoice() {
+  WDL_String resources;
+  BundleResourcePath(resources, BUNDLE_ID);
+  if (resources.GetLength() == 0)
+    return false;
+  auto loaded = syllabender::VoicePackLoader::load(
+    std::filesystem::path(resources.Get()) / "BrightSinger.syllabenderpack");
+  if (!loaded)
+    return false;
+  auto owned = std::make_shared<syllabender::VoicePack>(std::move(*loaded.pack));
+  mBundledPack = owned;
+  mOwnedPacks.push_back(owned);
+  mEngine.setVoicePack(owned.get());
+  mSelectedPackID.Set(owned->id.c_str());
+  mSelectedPackVersion.Set(owned->version.c_str());
+  mPackStatus.SetFormatted(256, "%s · %s", owned->name.c_str(), owned->version.c_str());
+  return true;
+}
+
 void SyllabenderPlugin::chooseVoicePack(IGraphics* graphics) {
   if (!graphics) return;
   WDL_String directory;
@@ -376,7 +401,11 @@ void SyllabenderPlugin::showVoicePackMenu(IControl* caller) {
   mPackMenuIDs.clear();
   mPackMenu = std::make_unique<IPopupMenu>("Voice Packs");
   const int builtInFlags = std::strcmp(mSelectedPackID.Get(), "builtin") == 0 ? IPopupMenu::Item::kChecked : IPopupMenu::Item::kNoFlags;
-  mPackMenu->AddItem(new IPopupMenu::Item("Built-in procedural", builtInFlags, 0));
+  mPackMenu->AddItem(new IPopupMenu::Item("Retro Robot · procedural", builtInFlags, 0));
+  if (mBundledPack) {
+    const int singerFlags = mBundledPack->id == mSelectedPackID.Get() ? IPopupMenu::Item::kChecked : IPopupMenu::Item::kNoFlags;
+    mPackMenu->AddItem(new IPopupMenu::Item("Bright Singer · recorded", singerFlags, 1));
+  }
 
   std::error_code error;
   const auto root = voicePackRoot();
@@ -385,7 +414,8 @@ void SyllabenderPlugin::showVoicePackMenu(IControl* caller) {
       if (error || !entry.is_directory()) continue;
       const auto loaded = syllabender::VoicePackLoader::load(entry.path());
       if (!loaded) continue;
-      const int tag = static_cast<int>(mPackMenuIDs.size()) + 1;
+      if (mBundledPack && loaded.pack->id == mBundledPack->id) continue;
+      const int tag = static_cast<int>(mPackMenuIDs.size()) + 2;
       WDL_String label;
       label.SetFormatted(256, "%s · %s", loaded.pack->name.c_str(), loaded.pack->version.c_str());
       const int flags = loaded.pack->id == mSelectedPackID.Get() && loaded.pack->version == mSelectedPackVersion.Get()
@@ -401,7 +431,11 @@ void SyllabenderPlugin::showVoicePackMenu(IControl* caller) {
       useBuiltInVoice();
       return;
     }
-    const std::size_t index = static_cast<std::size_t>(item->GetTag() - 1);
+    if (item->GetTag() == 1) {
+      useBundledVoice();
+      return;
+    }
+    const std::size_t index = static_cast<std::size_t>(item->GetTag() - 2);
     if (index < mPackMenuIDs.size()) {
       const auto& [id, version] = mPackMenuIDs[index];
       if (activateInstalledPack(id.c_str(), version.c_str())) {
@@ -497,7 +531,10 @@ bool SyllabenderPlugin::activateInstalledPack(const char* id, const char* versio
     setPhraseText(phraseCopy.Get());
     return true;
   }
-  mPendingBuiltIn.store(true, std::memory_order_release);
+  if (mBundledPack)
+    mPendingPack.store(mBundledPack.get(), std::memory_order_release);
+  else
+    mPendingBuiltIn.store(true, std::memory_order_release);
   mSupportedTokens.Set("supports all 13 tokens");
   const WDL_String phraseCopy(mPhraseText.Get());
   setPhraseText(phraseCopy.Get());
@@ -511,7 +548,23 @@ void SyllabenderPlugin::useBuiltInVoice() {
   mSupportedTokens.Set("supports all 13 tokens");
   const WDL_String phraseCopy(mPhraseText.Get());
   setPhraseText(phraseCopy.Get());
-  setPackStatus("Built-in procedural voice");
+  setPackStatus("Retro Robot · procedural");
+}
+
+void SyllabenderPlugin::useBundledVoice() {
+  if (!mBundledPack) {
+    useBuiltInVoice();
+    setPackStatus("Bright Singer unavailable — using Retro Robot");
+    return;
+  }
+  mSelectedPackID.Set(mBundledPack->id.c_str());
+  mSelectedPackVersion.Set(mBundledPack->version.c_str());
+  mPendingPack.store(mBundledPack.get(), std::memory_order_release);
+  mSupportedTokens.Set("supports all 13 tokens");
+  const WDL_String phraseCopy(mPhraseText.Get());
+  setPhraseText(phraseCopy.Get());
+  mPackStatus.SetFormatted(256, "%s · %s", mBundledPack->name.c_str(), mBundledPack->version.c_str());
+  setPackStatus(mPackStatus.Get());
 }
 
 void SyllabenderPlugin::revealVoicePackFolder(IGraphics* graphics) {

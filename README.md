@@ -2,7 +2,7 @@
 
 **Make your guitar sing in syllables.**
 
-Syllabender is a free, open-source macOS audio effect that turns clean monophonic guitar into a deliberately cute, robotic singing voice. Your notes, bends, vibrato, dynamics, and pick attacks drive a procedural formant synthesizer or an installed sample voice pack in real time.
+Syllabender is a free, open-source macOS audio effect that turns clean monophonic guitar into a bright, stylized singing voice. Your notes, bends, vibrato, dynamics, and pick attacks drive the original recorded **Bright Singer**, the optional procedural **Retro Robot**, or an installed sample voice pack in real time.
 
 ![Syllabender standalone interface](docs/media/syllabender-ui.png)
 
@@ -17,8 +17,9 @@ Syllabender is a free, open-source macOS audio effect that turns clean monophoni
 - Runs as an Audio Unit in Logic Pro, a VST3 in compatible hosts, or a standalone CoreAudio app.
 - Ships as a Universal Binary for Apple Silicon and Intel on macOS 13+.
 - Loads safely validated, legally sourced `.syllabenderpack` voice packs.
+- Bundles a 13-token recorded singer performed by AnikIslam7 and released under MIT.
 
-The sound is intentionally synthetic. Syllabender aims for the personality and playable constraints of an early compact vocal effect, not natural speech synthesis.
+The result is intentionally characterful rather than natural speech synthesis: a cleaned and formant-shaped recorded voice, played like a compact guitar effect.
 
 ## Quick start in Logic Pro
 
@@ -68,7 +69,7 @@ Outputs are placed in `build/macos-universal/out/`. Dependencies are checksum- o
 
 ## Voice packs
 
-The included **Paper Robot** example pack contains 13 MIT-licensed samples rendered entirely by Syllabender's own procedural engine. Validate a pack with:
+**Bright Singer** is the default recorded voice. AnikIslam7 performed and MIT-licensed its original syllables; the published assets are denoised, tuned to C4, formant-shaped, level-matched, and divided into consonant attacks and loopable vowels. **Paper Robot** remains the deterministic procedural reference pack. Validate either with:
 
 ```bash
 build/core-debug/syllabender_pack_tool validate path/to/Voice.syllabenderpack

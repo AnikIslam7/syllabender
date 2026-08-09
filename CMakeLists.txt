@@ -28,6 +28,7 @@ if(SYLLABENDER_BUILD_TESTS)
   enable_testing()
   add_executable(syllabender_tests tests/CoreTests.cpp)
   target_link_libraries(syllabender_tests PRIVATE syllabender_core)
+  target_compile_definitions(syllabender_tests PRIVATE SYLLABENDER_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
   add_test(NAME syllabender_core COMMAND syllabender_tests)
 endif()
 
@@ -36,9 +37,14 @@ if(SYLLABENDER_BUILD_TOOLS)
   target_link_libraries(syllabender_pack_tool PRIVATE syllabender_core)
   add_executable(syllabender_benchmark tools/SyllabenderBenchmark.cpp)
   target_link_libraries(syllabender_benchmark PRIVATE syllabender_core)
+  target_compile_definitions(syllabender_benchmark PRIVATE SYLLABENDER_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
   if(SYLLABENDER_BUILD_TESTS AND EXISTS "${CMAKE_SOURCE_DIR}/examples/PaperRobot.syllabenderpack/samples/ah.wav")
     add_test(NAME syllabender_example_pack
       COMMAND syllabender_pack_tool validate "${CMAKE_SOURCE_DIR}/examples/PaperRobot.syllabenderpack")
+  endif()
+  if(SYLLABENDER_BUILD_TESTS AND EXISTS "${CMAKE_SOURCE_DIR}/examples/BrightSinger.syllabenderpack/samples/ah-sustain.wav")
+    add_test(NAME syllabender_bright_singer_pack
+      COMMAND syllabender_pack_tool validate "${CMAKE_SOURCE_DIR}/examples/BrightSinger.syllabenderpack")
   endif()
 endif()
 
@@ -67,4 +73,23 @@ if(SYLLABENDER_BUILD_PLUGIN)
     FORMATS
       APP AU VST3
   )
+
+  if(APPLE)
+    set(BRIGHT_SINGER_DIR "${CMAKE_SOURCE_DIR}/examples/BrightSinger.syllabenderpack")
+    set(BRIGHT_SINGER_METADATA
+      "${BRIGHT_SINGER_DIR}/manifest.json"
+      "${BRIGHT_SINGER_DIR}/LICENSE"
+      "${BRIGHT_SINGER_DIR}/README.md"
+    )
+    file(GLOB BRIGHT_SINGER_SAMPLES CONFIGURE_DEPENDS "${BRIGHT_SINGER_DIR}/samples/*.wav")
+    set_source_files_properties(${BRIGHT_SINGER_METADATA} PROPERTIES
+      MACOSX_PACKAGE_LOCATION "Resources/BrightSinger.syllabenderpack"
+    )
+    set_source_files_properties(${BRIGHT_SINGER_SAMPLES} PROPERTIES
+      MACOSX_PACKAGE_LOCATION "Resources/BrightSinger.syllabenderpack/samples"
+    )
+    foreach(SYLLABENDER_TARGET Syllabender-app Syllabender-au Syllabender-vst3)
+      target_sources(${SYLLABENDER_TARGET} PRIVATE ${BRIGHT_SINGER_METADATA} ${BRIGHT_SINGER_SAMPLES})
+    endforeach()
+  endif()
 endif()
