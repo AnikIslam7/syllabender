@@ -325,8 +325,8 @@ void testEngineLatencyAndLegato() {
   });
   auto firstAudible = std::find_if(first.begin(), first.end(), [](double sample) { return std::abs(sample) > 1.0e-7; });
   const double latencyMs = 1000.0 * std::distance(first.begin(), firstAudible) / sampleRate;
-  check(firstAudible != first.end() && latencyMs <= 45.0,
-        "A2 first output is within 45 ms (measured " + std::to_string(latencyMs) + " ms)");
+  check(firstAudible != first.end() && latencyMs <= 35.0,
+        "A2 first output is within 35 ms (measured " + std::to_string(latencyMs) + " ms)");
   check(engine.snapshot().token == syllabender::Token::La, "first phrase pick selects la");
 
   double phase = 0.0;
@@ -357,8 +357,8 @@ void testEngineLatencyAndLegato() {
   lowEngine.process(lowInputs, lowOutputs, 1, 1, static_cast<int>(lowInput.size()), parameters);
   const auto lowAudible = std::find_if(lowOutput.begin(), lowOutput.end(), [](double sample) { return std::abs(sample) > 1.0e-7; });
   const double lowLatencyMs = 1000.0 * std::distance(lowOutput.begin(), lowAudible) / sampleRate;
-  check(lowAudible != lowOutput.end() && lowLatencyMs <= 65.0,
-        "E2 first output is within 65 ms (measured " + std::to_string(lowLatencyMs) + " ms)");
+  check(lowAudible != lowOutput.end() && lowLatencyMs <= 45.0,
+        "E2 first output is within 45 ms (measured " + std::to_string(lowLatencyMs) + " ms)");
 }
 
 void testEngineSustainAndRelease() {
@@ -372,12 +372,12 @@ void testEngineSustainAndRelease() {
   parameters.releaseMs = 80.0;
 
   double phase = 0.0;
-  auto render = [&](int frames, bool tone) {
+  auto render = [&](int frames, double amplitude) {
     std::vector<double> input(frames);
     std::vector<double> output(frames);
     for (int index = 0; index < frames; ++index) {
       phase += 2.0 * 3.14159265358979323846 * 220.0 / sampleRate;
-      input[index] = tone ? 0.7 * std::sin(phase) : 0.0;
+      input[index] = amplitude * std::sin(phase);
     }
     const double* inputs[] = {input.data()};
     double* outputs[] = {output.data()};
@@ -388,14 +388,17 @@ void testEngineSustainAndRelease() {
     return peak;
   };
 
-  render(12000, true);
+  render(12000, 0.7);
   check(engine.snapshot().voiced, "voice remains active while the guitar note is sustained");
-  render(3000, false);
+  render(24000, 0.004);
+  check(engine.snapshot().voiced,
+        "a reliably tracked guitar tail sustains below the stricter onset gate");
+  render(3000, 0.0);
   check(engine.snapshot().voiced, "short level decay does not chop the end of a note");
-  render(5000, false);
+  render(5000, 0.0);
   check(!engine.snapshot().voiced, "voice gate follows the end of the guitar note without a 300 ms hold");
-  render(5000, false);
-  const double settledPeak = render(4000, false);
+  render(5000, 0.0);
+  const double settledPeak = render(4000, 0.0);
   check(settledPeak < 1.0e-3, "80 ms voice release reaches silence instead of ringing for a second");
 }
 
@@ -527,6 +530,13 @@ void testRecordedSingerEngine() {
         loaded.pack->sample(syllabender::Token::Ah, 261.625565)->rootMidi == 56 &&
         loaded.pack->sample(syllabender::Token::Ah, 1318.510228)->rootMidi == 88,
         "recorded singer selects the nearest hidden pitch zone across E2-E6");
+  const auto b3Blend = loaded.pack->zoneBlend(syllabender::Token::Ah, 246.941651);
+  const auto d4Blend = loaded.pack->zoneBlend(syllabender::Token::Ah, 293.664768);
+  check(b3Blend.lower && b3Blend.upper && d4Blend.lower && d4Blend.upper &&
+        b3Blend.lower->rootMidi == 56 && b3Blend.upper->rootMidi == 64 &&
+        d4Blend.lower->rootMidi == 56 && d4Blend.upper->rootMidi == 64 &&
+        b3Blend.upperMix < d4Blend.upperMix,
+        "B3 and D4 crossfade through the same adjacent zones instead of hard-switching timbre");
 
   syllabender::SyllabenderEngine engine;
   engine.prepare(48000.0, 64);

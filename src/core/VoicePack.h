@@ -24,6 +24,12 @@ struct VoiceToken {
   std::vector<VoiceSample> zones;
 };
 
+struct VoiceZoneBlend {
+  const VoiceSample* lower = nullptr;
+  const VoiceSample* upper = nullptr;
+  double upperMix = 0.0;
+};
+
 struct VoicePack {
   std::string id;
   std::string name;
@@ -36,6 +42,7 @@ struct VoicePack {
 
   const VoiceSample* sample(Token token) const;
   const VoiceSample* sample(Token token, double frequencyHz) const;
+  VoiceZoneBlend zoneBlend(Token token, double frequencyHz) const;
 };
 
 class VoicePackLoader {

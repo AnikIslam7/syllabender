@@ -42,6 +42,7 @@ private:
   double mLastPitchHz = 0.0;
   double mConfidence = 0.0;
   int mPendingOnsetSamples = 0;
+  int mSamplesSinceReliablePitch = 0;
   int mConfirmedPitchFrames = 0;
   double mCandidatePitchHz = 0.0;
   double mAcceptedPitchHz = 0.0;

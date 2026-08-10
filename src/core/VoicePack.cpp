@@ -399,6 +399,29 @@ const VoiceSample* VoicePack::sample(Token token, double frequencyHz) const {
   return &*closest;
 }
 
+VoiceZoneBlend VoicePack::zoneBlend(Token token, double frequencyHz) const {
+  const auto index = static_cast<std::size_t>(token);
+  if (index >= tokens.size() || !tokens[index] || tokens[index]->zones.empty())
+    return {};
+  const auto& zones = tokens[index]->zones;
+  if (zones.size() == 1)
+    return {&zones.front(), nullptr, 0.0};
+
+  const double targetMidi = 69.0 + 12.0 * std::log2(std::max(1.0, frequencyHz) / 440.0);
+  const auto upper = std::lower_bound(zones.begin(), zones.end(), targetMidi,
+    [](const VoiceSample& zone, double midi) { return zone.rootMidi < midi; });
+  if (upper == zones.begin())
+    return {&zones.front(), nullptr, 0.0};
+  if (upper == zones.end())
+    return {&zones.back(), nullptr, 0.0};
+
+  const auto lower = std::prev(upper);
+  const double span = static_cast<double>(upper->rootMidi - lower->rootMidi);
+  double mix = std::clamp((targetMidi - lower->rootMidi) / std::max(1.0, span), 0.0, 1.0);
+  mix = mix * mix * (3.0 - 2.0 * mix);
+  return {&*lower, &*upper, mix};
+}
+
 VoicePackLoader::Result VoicePackLoader::load(const std::filesystem::path& bundlePath) {
   Result result;
   std::error_code filesystemError;

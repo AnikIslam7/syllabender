@@ -69,7 +69,7 @@ Outputs are placed in `build/macos-universal/out/`. Dependency revisions are pin
 
 ## Voice packs
 
-**Bright Singer** is the default recorded voice. AnikIslam7 performed and MIT-licensed its original syllables; the published assets are gently denoised, formant-shaped, warmed, level-matched, and rendered into seven hidden E2–E6 pitch zones. The UI still presents one cohesive voice, while the engine selects the nearest zone to avoid extreme real-time transposition. **Paper Robot** remains the deterministic procedural reference pack. Validate either with:
+**Bright Singer** is the default recorded voice. AnikIslam7 performed and MIT-licensed its original syllables; the published assets are gently denoised, formant-shaped, warmed, level-matched, and rendered into seven hidden E2–E6 pitch zones. The UI still presents one cohesive voice, while the engine blends neighboring zones to avoid extreme real-time transposition or abrupt timbre boundaries. **Paper Robot** remains the deterministic procedural reference pack. Validate either with:
 
 ```bash
 build/core-debug/syllabender_pack_tool validate path/to/Voice.syllabenderpack
@@ -79,7 +79,7 @@ See [the voice-pack authoring guide](docs/VOICE_PACKS.md) for the manifest schem
 
 ## Architecture and quality
 
-The C++17 engine uses a 12 kHz analysis path, a causal 384-sample YIN-style tracker, onset-driven sequencing, harmonic-jump rejection, and an allocation-free render loop. Pack parsing, WAV decoding, and file operations happen outside the audio callback. Read [the architecture](docs/ARCHITECTURE.md) and [validation guide](docs/TESTING.md).
+The C++17 engine uses a 12 kHz analysis path, a causal 288-sample YIN-style tracker, onset-driven sequencing, harmonic-jump rejection, crossfaded sample zones, and an allocation-free render loop. Pack parsing, WAV decoding, and file operations happen outside the audio callback. Read [the architecture](docs/ARCHITECTURE.md) and [validation guide](docs/TESTING.md).
 
 ## Inspiration and intellectual property
 

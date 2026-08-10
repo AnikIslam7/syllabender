@@ -17,17 +17,24 @@ public:
   double process(const EngineParameters& parameters);
 
 private:
+  struct PlaybackState {
+    const VoiceSample* sample = nullptr;
+    double position = 0.0;
+    bool playingAttack = false;
+  };
+
   static double readCubic(const std::vector<float>& samples, double position);
+  double processPlayback(PlaybackState& state, double targetMidi);
 
   const VoicePack* mPack = nullptr;
-  const VoiceSample* mSample = nullptr;
+  PlaybackState mLower;
+  PlaybackState mUpper;
+  double mUpperMix = 0.0;
   double mOutputRate = 48000.0;
   double mFrequency = 220.0;
   double mTargetFrequency = 220.0;
-  double mPosition = 0.0;
   double mEnvelope = 0.0;
   double mVelocity = 1.0;
-  bool mPlayingAttack = false;
   bool mGate = false;
 };
 

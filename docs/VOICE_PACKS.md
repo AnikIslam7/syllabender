@@ -11,7 +11,7 @@ A Syllabender voice pack is a directory whose name ends in `.syllabenderpack`. I
 - Put noisy consonant attacks before the stable loop region.
 - Keep the complete unpacked bundle below 128 MB.
 
-Playback uses cubic interpolation with 30 ms attack-to-sustain and loop-boundary crossfades. A token may declare one sample or 1–16 pitch zones; Syllabender selects the nearest root at each picked onset. Multiple zones reduce sampler artifacts over a wide playing range. A clean, stable, accurately declared root pitch gives the best result.
+Playback uses cubic interpolation with 30 ms attack-to-sustain and loop-boundary crossfades. A token may declare one sample or 1–16 pitch zones; Syllabender blends the two surrounding roots at each picked onset. Multiple zones reduce sampler artifacts over a wide playing range without a hard timbre boundary. A clean, stable, accurately declared root pitch gives the best result.
 
 ## Manifest schema version 1
 

@@ -11,13 +11,13 @@ void SampleVoice::prepare(double sampleRate) {
 }
 
 void SampleVoice::reset() {
-  mSample = nullptr;
+  mLower = {};
+  mUpper = {};
+  mUpperMix = 0.0;
   mFrequency = 220.0;
   mTargetFrequency = 220.0;
-  mPosition = 0.0;
   mEnvelope = 0.0;
   mVelocity = 1.0;
-  mPlayingAttack = false;
   mGate = false;
 }
 
@@ -31,13 +31,14 @@ bool SampleVoice::hasToken(Token token) const { return mPack && mPack->sample(to
 void SampleVoice::noteOn(Token token, double frequencyHz, double velocity) {
   if (!mPack)
     return;
-  mSample = mPack->sample(token, frequencyHz);
-  if (!mSample)
+  const auto blend = mPack->zoneBlend(token, frequencyHz);
+  if (!blend.lower)
     return;
+  mLower = {blend.lower, 0.0, !blend.lower->attack.empty()};
+  mUpper = {blend.upper, 0.0, blend.upper && !blend.upper->attack.empty()};
+  mUpperMix = blend.upper ? blend.upperMix : 0.0;
   mFrequency = mTargetFrequency = std::clamp(frequencyHz, kMinPitchHz, kMaxPitchHz);
-  mPosition = 0.0;
   mVelocity = std::clamp(velocity * 5.0, 0.2, 1.0);
-  mPlayingAttack = !mSample->attack.empty();
   mGate = true;
 }
 
@@ -63,8 +64,49 @@ double SampleVoice::readCubic(const std::vector<float>& samples, double position
   return ((a0 * fraction + a1) * fraction + a2) * fraction + y1;
 }
 
+double SampleVoice::processPlayback(PlaybackState& state, double targetMidi) {
+  if (!state.sample)
+    return 0.0;
+  const VoiceSample& sample = *state.sample;
+  const double ratio = std::pow(2.0, (targetMidi - sample.rootMidi) / 12.0)
+    * static_cast<double>(sample.sampleRate) / mOutputRate;
+
+  double value = 0.0;
+  if (state.playingAttack) {
+    value = readCubic(sample.attack, state.position);
+    const double crossfadeLength = std::min(sample.sampleRate * 0.030,
+                                            static_cast<double>(sample.attack.size()) * 0.25);
+    const double crossfadeStart = static_cast<double>(sample.attack.size()) - crossfadeLength;
+    if (crossfadeLength > 1.0 && state.position >= crossfadeStart) {
+      const double sustainPosition = state.position - crossfadeStart;
+      const double mix = std::clamp(sustainPosition / crossfadeLength, 0.0, 1.0);
+      value = value * (1.0 - mix) + readCubic(sample.sustain, sustainPosition) * mix;
+    }
+    state.position += ratio;
+    if (state.position >= sample.attack.size()) {
+      state.playingAttack = false;
+      state.position = std::max(0.0, state.position - crossfadeStart);
+    }
+  } else {
+    value = readCubic(sample.sustain, state.position);
+    const double loopStart = static_cast<double>(sample.loopStart);
+    const double loopEnd = static_cast<double>(sample.loopEnd);
+    const double loopLength = loopEnd - loopStart;
+    const double crossfadeLength = std::min(sample.sampleRate * 0.030, loopLength * 0.25);
+    if (crossfadeLength > 1.0 && state.position >= loopEnd - crossfadeLength) {
+      const double mix = std::clamp((state.position - (loopEnd - crossfadeLength)) / crossfadeLength, 0.0, 1.0);
+      const double wrappedPosition = loopStart + (state.position - (loopEnd - crossfadeLength));
+      value = value * (1.0 - mix) + readCubic(sample.sustain, wrappedPosition) * mix;
+    }
+    state.position += ratio;
+    if (state.position >= loopEnd)
+      state.position = loopStart + std::fmod(state.position - loopStart, std::max(1.0, loopLength));
+  }
+  return value * dbToGain(sample.gainDb);
+}
+
 double SampleVoice::process(const EngineParameters& parameters) {
-  if (!mSample)
+  if (!mLower.sample)
     return 0.0;
   const double attack = std::max(0.0005, parameters.attackMs * 0.001);
   const double release = std::max(0.005, parameters.releaseMs * 0.001);
@@ -79,41 +121,9 @@ double SampleVoice::process(const EngineParameters& parameters) {
   const double glide = std::max(0.0001, parameters.glideMs * 0.001);
   mFrequency += (mTargetFrequency - mFrequency) * (1.0 - std::exp(-1.0 / (glide * mOutputRate)));
   const double targetMidi = 69.0 + 12.0 * std::log2(mFrequency / 440.0);
-  const double ratio = std::pow(2.0, (targetMidi - mSample->rootMidi) / 12.0)
-    * static_cast<double>(mSample->sampleRate) / mOutputRate;
-
-  double value = 0.0;
-  if (mPlayingAttack) {
-    value = readCubic(mSample->attack, mPosition);
-    const double crossfadeLength = std::min(mSample->sampleRate * 0.030,
-                                            static_cast<double>(mSample->attack.size()) * 0.25);
-    const double crossfadeStart = static_cast<double>(mSample->attack.size()) - crossfadeLength;
-    if (crossfadeLength > 1.0 && mPosition >= crossfadeStart) {
-      const double sustainPosition = mPosition - crossfadeStart;
-      const double mix = std::clamp(sustainPosition / crossfadeLength, 0.0, 1.0);
-      value = value * (1.0 - mix) + readCubic(mSample->sustain, sustainPosition) * mix;
-    }
-    mPosition += ratio;
-    if (mPosition >= mSample->attack.size()) {
-      mPlayingAttack = false;
-      mPosition = std::max(0.0, mPosition - crossfadeStart);
-    }
-  } else {
-    value = readCubic(mSample->sustain, mPosition);
-    const double loopStart = static_cast<double>(mSample->loopStart);
-    const double loopEnd = static_cast<double>(mSample->loopEnd);
-    const double loopLength = loopEnd - loopStart;
-    const double crossfadeLength = std::min(mSample->sampleRate * 0.030, loopLength * 0.25);
-    if (crossfadeLength > 1.0 && mPosition >= loopEnd - crossfadeLength) {
-      const double mix = std::clamp((mPosition - (loopEnd - crossfadeLength)) / crossfadeLength, 0.0, 1.0);
-      const double wrappedPosition = loopStart + (mPosition - (loopEnd - crossfadeLength));
-      value = value * (1.0 - mix) + readCubic(mSample->sustain, wrappedPosition) * mix;
-    }
-    mPosition += ratio;
-    if (mPosition >= loopEnd)
-      mPosition = loopStart + std::fmod(mPosition - loopStart, std::max(1.0, loopLength));
-  }
-  return value * dbToGain(mSample->gainDb) * mEnvelope * mVelocity;
+  const double lower = processPlayback(mLower, targetMidi);
+  const double upper = processPlayback(mUpper, targetMidi);
+  return (lower * (1.0 - mUpperMix) + upper * mUpperMix) * mEnvelope * mVelocity;
 }
 
 } // namespace syllabender
