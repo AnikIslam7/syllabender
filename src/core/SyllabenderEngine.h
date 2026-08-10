@@ -29,6 +29,7 @@ public:
 
 private:
   static double snapFrequency(double frequencyHz);
+  double stabilizeActivePitch(double frequencyHz);
 
   double mSampleRate = 48000.0;
   OnsetDetector mOnset;
@@ -40,10 +41,12 @@ private:
   bool mUsingSampleVoice = false;
   double mLastPitchHz = 0.0;
   double mConfidence = 0.0;
-  int mDropoutSamples = 0;
   int mPendingOnsetSamples = 0;
   int mConfirmedPitchFrames = 0;
   double mCandidatePitchHz = 0.0;
+  double mAcceptedPitchHz = 0.0;
+  double mJumpCandidatePitchHz = 0.0;
+  int mJumpCandidateFrames = 0;
   bool mPendingOnset = false;
   bool mVoiceActive = false;
 

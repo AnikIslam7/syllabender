@@ -361,30 +361,100 @@ void testEngineLatencyAndLegato() {
         "E2 first output is within 65 ms (measured " + std::to_string(lowLatencyMs) + " ms)");
 }
 
-void testEngineConfidenceHold() {
+void testEngineSustainAndRelease() {
   constexpr double sampleRate = 48000.0;
   syllabender::SyllabenderEngine engine;
   engine.prepare(sampleRate, 64);
   syllabender::EngineParameters parameters;
-  parameters.gateDb = -60.0;
+  parameters.gateDb = -38.0;
   parameters.sensitivity = 0.8;
+  parameters.attackMs = 0.0;
+  parameters.releaseMs = 80.0;
 
+  double phase = 0.0;
   auto render = [&](int frames, bool tone) {
     std::vector<double> input(frames);
     std::vector<double> output(frames);
+    for (int index = 0; index < frames; ++index) {
+      phase += 2.0 * 3.14159265358979323846 * 220.0 / sampleRate;
+      input[index] = tone ? 0.7 * std::sin(phase) : 0.0;
+    }
+    const double* inputs[] = {input.data()};
+    double* outputs[] = {output.data()};
+    engine.process(inputs, outputs, 1, 1, frames, parameters);
+    double peak = 0.0;
+    for (const double sample : output)
+      peak = std::max(peak, std::abs(sample));
+    return peak;
+  };
+
+  render(12000, true);
+  check(engine.snapshot().voiced, "voice remains active while the guitar note is sustained");
+  render(3000, false);
+  check(engine.snapshot().voiced, "short level decay does not chop the end of a note");
+  render(5000, false);
+  check(!engine.snapshot().voiced, "voice gate follows the end of the guitar note without a 300 ms hold");
+  render(5000, false);
+  const double settledPeak = render(4000, false);
+  check(settledPeak < 1.0e-3, "80 ms voice release reaches silence instead of ringing for a second");
+}
+
+void testPickedNoteWindowResetAndPitchStability() {
+  constexpr double sampleRate = 48000.0;
+  syllabender::SyllabenderEngine engine;
+  engine.prepare(sampleRate, 64);
+  engine.setPhrase("la nya");
+  syllabender::EngineParameters parameters;
+  parameters.voiceMode = syllabender::VoiceMode::Phrase;
+  parameters.gateDb = -38.0;
+  parameters.sensitivity = 1.0;
+  parameters.attackMs = 0.0;
+  parameters.glideMs = 0.0;
+
+  double phase220 = 0.0;
+  double phase440 = 0.0;
+  double phase660 = 0.0;
+  auto renderBlock = [&](int frames, auto sampleForFrame) {
+    std::vector<double> input(frames);
+    std::vector<double> output(frames);
     for (int index = 0; index < frames; ++index)
-      input[index] = tone ? 0.7 * std::sin(2.0 * 3.14159265358979323846 * 220.0 * index / sampleRate) : 0.0;
+      input[index] = sampleForFrame(index);
     const double* inputs[] = {input.data()};
     double* outputs[] = {output.data()};
     engine.process(inputs, outputs, 1, 1, frames, parameters);
   };
 
-  render(12000, true);
-  check(engine.snapshot().voiced, "voice becomes active for a tracked note");
-  render(7200, false);
-  check(engine.snapshot().voiced, "voice survives a 150 ms tracking dropout");
-  render(12000, false);
-  check(!engine.snapshot().voiced, "voice releases after the bounded confidence hold");
+  renderBlock(12000, [&](int index) {
+    phase220 += 2.0 * 3.14159265358979323846 * 220.0 / sampleRate;
+    return std::min(1.0, index / 96.0) * 0.42 * std::sin(phase220);
+  });
+  check(engine.snapshot().voiced && std::abs(centsBetween(engine.snapshot().voiceFrequencyHz, 220.0)) < 25.0,
+        "first picked note settles at its fundamental");
+
+  double worstCents = 0.0;
+  for (int block = 0; block < 500; ++block) {
+    renderBlock(64, [&](int) {
+      phase220 += 2.0 * 3.14159265358979323846 * 220.0 / sampleRate;
+      phase440 += 2.0 * 3.14159265358979323846 * 440.0 / sampleRate;
+      phase660 += 2.0 * 3.14159265358979323846 * 660.0 / sampleRate;
+      const double harmonicMix = 0.30 + 0.24 * std::sin(2.0 * 3.14159265358979323846 * block / 500.0);
+      return 0.24 * std::sin(phase220) + harmonicMix * std::sin(phase440) + 0.12 * std::sin(phase660);
+    });
+    if (engine.snapshot().voiced)
+      worstCents = std::max(worstCents, std::abs(centsBetween(engine.snapshot().voiceFrequencyHz, 220.0)));
+  }
+  check(worstCents < 80.0, "changing guitar harmonics do not create octave jumps");
+
+  double phase330 = 0.0;
+  renderBlock(10000, [&](int index) {
+    phase330 += 2.0 * 3.14159265358979323846 * 330.0 / sampleRate;
+    const double pickAccent = 0.42 * std::exp(-index / 500.0);
+    return (0.38 + pickAccent) * std::sin(phase330);
+  });
+  check(engine.snapshot().token == syllabender::Token::Nya,
+        "a new pick advances the phrase after resetting the old analysis window");
+  check(std::abs(centsBetween(engine.snapshot().voiceFrequencyHz, 330.0)) < 25.0,
+        "a newly picked note is not contaminated by the previous note window");
 }
 
 void testSilenceAndPickNoiseRejection() {
@@ -543,7 +613,8 @@ int main() {
   testVoicePack();
   testEngineProducesVoice();
   testEngineLatencyAndLegato();
-  testEngineConfidenceHold();
+  testEngineSustainAndRelease();
+  testPickedNoteWindowResetAndPitchStability();
   testSilenceAndPickNoiseRejection();
   testRecordedSingerEngine();
 

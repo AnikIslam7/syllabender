@@ -58,7 +58,7 @@ struct EngineParameters {
   double brightness = 0.65;
   double breath = 0.15;
   double attackMs = 8.0;
-  double releaseMs = 260.0;
+  double releaseMs = 80.0;
   double directLevel = 0.0;
   double voiceLevelDb = -3.0;
   double outputLevelDb = 0.0;

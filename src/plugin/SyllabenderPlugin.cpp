@@ -114,7 +114,7 @@ SyllabenderPlugin::SyllabenderPlugin(const InstanceInfo& info)
   GetParam(kParamBrightness)->InitDouble("Brightness", 65.0, 0.0, 100.0, 0.1, "%");
   GetParam(kParamBreath)->InitDouble("Breath", 15.0, 0.0, 100.0, 0.1, "%");
   GetParam(kParamAttack)->InitDouble("Voice Attack", 8.0, 0.0, 80.0, 0.1, "ms");
-  GetParam(kParamRelease)->InitDouble("Voice Release", 260.0, 20.0, 500.0, 0.1, "ms");
+  GetParam(kParamRelease)->InitDouble("Voice Release", 80.0, 20.0, 500.0, 0.1, "ms");
   GetParam(kParamDirect)->InitDouble("Direct", 0.0, 0.0, 100.0, 0.1, "%");
   GetParam(kParamVoiceLevel)->InitDouble("Voice Level", -3.0, -24.0, 6.0, 0.1, "dB");
   GetParam(kParamOutput)->InitDouble("Output", 0.0, -24.0, 6.0, 0.1, "dB");
@@ -127,12 +127,12 @@ SyllabenderPlugin::SyllabenderPlugin(const InstanceInfo& info)
     mPackStatus.Set("Bright Singer unavailable — using Retro Robot");
   }
 
-  MakePreset("Soft Ahh", 0, 0, 55., -38., 25., 0., 55., 10., 14., 300., 0., -5., 0., 1);
-  MakePreset("Bright Lah", 1, 0, 60., -38., 15., 2., 78., 12., 7., 260., 0., -3., 0., 1);
-  MakePreset("Nya Lead", 2, 1, 68., -36., 8., 4., 82., 8., 4., 220., 0., -2., 0., 1);
-  MakePreset("Scat Bot", 3, 0, 62., -38., 18., 1., 70., 18., 6., 240., 0., -3., 0., 1);
-  MakePreset("Random Friend", 4, 1, 65., -36., 5., 3., 75., 20., 5., 220., 0., -4., 0., 1);
-  MakePreset("Phrase Singer", 5, 0, 60., -38., 20., 0., 65., 15., 8., 280., 0., -3., 0., 1);
+  MakePreset("Soft Ahh", 0, 0, 55., -38., 25., 0., 55., 10., 14., 100., 0., -5., 0., 1);
+  MakePreset("Bright Lah", 1, 0, 60., -38., 15., 2., 78., 12., 7., 80., 0., -3., 0., 1);
+  MakePreset("Nya Lead", 2, 1, 68., -36., 8., 4., 82., 8., 4., 65., 0., -2., 0., 1);
+  MakePreset("Scat Bot", 3, 0, 62., -38., 18., 1., 70., 18., 6., 75., 0., -3., 0., 1);
+  MakePreset("Random Friend", 4, 1, 65., -36., 5., 3., 75., 20., 5., 65., 0., -4., 0., 1);
+  MakePreset("Phrase Singer", 5, 0, 60., -38., 20., 0., 65., 15., 8., 90., 0., -3., 0., 1);
 
 #if IPLUG_EDITOR
   mMakeGraphicsFunc = [&]() {

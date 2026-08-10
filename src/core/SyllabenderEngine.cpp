@@ -23,10 +23,12 @@ void SyllabenderEngine::reset() {
   mSequencer.reset();
   mLastPitchHz = 0.0;
   mConfidence = 0.0;
-  mDropoutSamples = 0;
   mPendingOnsetSamples = 0;
   mConfirmedPitchFrames = 0;
   mCandidatePitchHz = 0.0;
+  mAcceptedPitchHz = 0.0;
+  mJumpCandidatePitchHz = 0.0;
+  mJumpCandidateFrames = 0;
   mPendingOnset = false;
   mVoiceActive = false;
   mSnapshotVoiceFrequency.store(0.0, std::memory_order_relaxed);
@@ -56,6 +58,43 @@ double SyllabenderEngine::snapFrequency(double frequencyHz) {
   return 440.0 * std::pow(2.0, (std::round(midi) - 69.0) / 12.0);
 }
 
+double SyllabenderEngine::stabilizeActivePitch(double frequencyHz) {
+  if (mAcceptedPitchHz <= 0.0) {
+    mAcceptedPitchHz = frequencyHz;
+    return frequencyHz;
+  }
+
+  double candidate = frequencyHz;
+  const double rawCents = 1200.0 * std::log2(candidate / mAcceptedPitchHz);
+  const double nearestOctave = std::round(rawCents / 1200.0);
+  const double octaveError = std::abs(rawCents - nearestOctave * 1200.0);
+  // A guitar does not jump an octave within one 2 ms tracker hop. Correct the
+  // classic harmonic/subharmonic error while preserving picked octave changes,
+  // which arrive through the separate onset path below.
+  if (nearestOctave != 0.0 && octaveError < 110.0)
+    candidate *= std::pow(2.0, -nearestOctave);
+
+  const double distance = std::abs(1200.0 * std::log2(candidate / mAcceptedPitchHz));
+  if (distance <= 260.0) {
+    mAcceptedPitchHz = candidate;
+    mJumpCandidatePitchHz = 0.0;
+    mJumpCandidateFrames = 0;
+    return mAcceptedPitchHz;
+  }
+
+  const double jumpSeparation = mJumpCandidatePitchHz > 0.0
+    ? std::abs(1200.0 * std::log2(candidate / mJumpCandidatePitchHz)) : 0.0;
+  if (mJumpCandidatePitchHz <= 0.0 || jumpSeparation > 70.0) {
+    mJumpCandidatePitchHz = candidate;
+    mJumpCandidateFrames = 1;
+  } else if (++mJumpCandidateFrames >= 4) {
+    mAcceptedPitchHz = candidate;
+    mJumpCandidatePitchHz = 0.0;
+    mJumpCandidateFrames = 0;
+  }
+  return mAcceptedPitchHz;
+}
+
 void SyllabenderEngine::process(const double* const* inputs, double* const* outputs, int inputChannels,
                                 int outputChannels, int frameCount, const EngineParameters& parameters) {
   const double directGain = std::clamp(parameters.directLevel, 0.0, 1.0);
@@ -71,6 +110,11 @@ void SyllabenderEngine::process(const double* const* inputs, double* const* outp
 
     const bool onset = mOnset.process(mono, parameters.sensitivity, parameters.gateDb);
     if (onset) {
+      // Do not let the previous note occupying the causal analysis window win
+      // the confirmation race for a newly picked note.
+      mPitch.reset();
+      mLastPitchHz = 0.0;
+      mConfidence = 0.0;
       mPendingOnset = true;
       mPendingOnsetSamples = 0;
       mConfirmedPitchFrames = 0;
@@ -103,9 +147,12 @@ void SyllabenderEngine::process(const double* const* inputs, double* const* outp
         mConfirmedPitchFrames = std::min(mConfirmedPitchFrames + 1, 2);
       }
     }
-    const double trackedPitch = parameters.pitchMode == PitchMode::Snap ? snapFrequency(mLastPitchHz) : mLastPitchHz;
-
     if (mPendingOnset && pitchValid && mConfirmedPitchFrames >= 2) {
+      mAcceptedPitchHz = mCandidatePitchHz;
+      mJumpCandidatePitchHz = 0.0;
+      mJumpCandidateFrames = 0;
+      const double trackedPitch = parameters.pitchMode == PitchMode::Snap
+        ? snapFrequency(mAcceptedPitchHz) : mAcceptedPitchHz;
       const Token token = mSequencer.trigger(parameters.voiceMode);
       mUsingSampleVoice = mSampleVoice.hasToken(token);
       if (mUsingSampleVoice)
@@ -117,20 +164,24 @@ void SyllabenderEngine::process(const double* const* inputs, double* const* outp
       mPendingOnset = false;
       mConfirmedPitchFrames = 0;
       mCandidatePitchHz = 0.0;
-      mDropoutSamples = 0;
       mVoiceActive = true;
     } else if (mVoiceActive) {
-      if (pitchValid) {
-        mDropoutSamples = 0;
+      if (!mOnset.active()) {
+        mVoice.noteOff();
+        mSampleVoice.noteOff();
+        mVoiceActive = false;
+        mAcceptedPitchHz = 0.0;
+        mJumpCandidatePitchHz = 0.0;
+        mJumpCandidateFrames = 0;
+      } else if (pitch.updated && pitchValid) {
+        const double stablePitch = stabilizeActivePitch(mLastPitchHz);
+        const double trackedPitch = parameters.pitchMode == PitchMode::Snap
+          ? snapFrequency(stablePitch) : stablePitch;
         if (mUsingSampleVoice)
           mSampleVoice.setTargetFrequency(trackedPitch);
         else
           mVoice.setTargetFrequency(trackedPitch);
         mSnapshotVoiceFrequency.store(trackedPitch, std::memory_order_relaxed);
-      } else if (++mDropoutSamples > static_cast<int>(0.300 * mSampleRate)) {
-        mVoice.noteOff();
-        mSampleVoice.noteOff();
-        mVoiceActive = false;
       }
     }
 
@@ -141,10 +192,11 @@ void SyllabenderEngine::process(const double* const* inputs, double* const* outp
     }
   }
 
-  const double nearestMidi = mLastPitchHz > 0.0 ? std::round(69.0 + 12.0 * std::log2(mLastPitchHz / 440.0)) : 0.0;
+  const double displayPitchHz = mVoiceActive && mAcceptedPitchHz > 0.0 ? mAcceptedPitchHz : mLastPitchHz;
+  const double nearestMidi = displayPitchHz > 0.0 ? std::round(69.0 + 12.0 * std::log2(displayPitchHz / 440.0)) : 0.0;
   const double reference = 440.0 * std::pow(2.0, (nearestMidi - 69.0) / 12.0);
-  const double cents = mLastPitchHz > 0.0 ? 1200.0 * std::log2(mLastPitchHz / reference) : 0.0;
-  mSnapshotFrequency.store(mLastPitchHz, std::memory_order_relaxed);
+  const double cents = displayPitchHz > 0.0 ? 1200.0 * std::log2(displayPitchHz / reference) : 0.0;
+  mSnapshotFrequency.store(displayPitchHz, std::memory_order_relaxed);
   mSnapshotConfidence.store(mConfidence, std::memory_order_relaxed);
   mSnapshotLevel.store(mOnset.envelope(), std::memory_order_relaxed);
   mSnapshotCents.store(cents, std::memory_order_relaxed);

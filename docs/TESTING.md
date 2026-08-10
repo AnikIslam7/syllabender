@@ -2,7 +2,7 @@
 
 ## Automated checks
 
-`ctest` covers pitch accuracy at E2, A2, A3, A4, A5, and E6 (including 44.1/48/96 kHz checks); onset retriggering; the A2/E2 first-output limits; bend-versus-repick phrase behavior; the 300 ms confidence hold; 256-token phrase limits; deterministic random reset; procedural and recorded-singer output; counted zero-allocation render callbacks; attack/sustain transitions; valid-pack decoding; hostile traversal rejection; and validation of both bundled packs.
+`ctest` covers pitch accuracy at E2, A2, A3, A4, A5, and E6 (including 44.1/48/96 kHz checks); onset retriggering; the A2/E2 first-output limits; bend-versus-repick phrase behavior; amplitude-followed sustain/release timing; harmonic-balance pitch stability; previous-note window reset; 256-token phrase limits; deterministic random reset; procedural and recorded-singer output; counted zero-allocation render callbacks; attack/sustain transitions; valid-pack decoding; hostile traversal rejection; and validation of both bundled packs.
 
 ```bash
 cmake --preset core-debug

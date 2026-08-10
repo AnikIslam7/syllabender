@@ -1,12 +1,12 @@
 # Performance snapshot
 
-Local universal Release benchmark on 2026-08-09:
+Local universal Release benchmark on 2026-08-10:
 
 | Machine | Configuration | Simulated audio | Wall time | Approx. one-core load |
 |---|---:|---:|---:|---:|
-| MacBook Air (Apple M2, 16 GB) | 48 kHz / 64 samples | 30.0 s | 0.79 s | 2.64% |
+| MacBook Air (Apple M2, 16 GB) | 48 kHz / 64 samples | 30.0 s | 0.57 s | 1.89% |
 
-The benchmark renders a continuously pitch-bent, harmonically rich synthetic guitar input through the complete tracking, sequencing, and Bright Singer zoned-sample path in 64-sample blocks. It processed audio at 37.82× real time and is below the v1 target of 5% on this machine.
+The benchmark renders a continuously pitch-bent, harmonically rich synthetic guitar input through the complete tracking, sequencing, and Bright Singer zoned-sample path in 64-sample blocks. It processed audio at 52.98× real time and is below the v1 target of 5% on this machine.
 
 Reproduce it with:
 

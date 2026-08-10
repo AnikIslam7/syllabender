@@ -6,12 +6,12 @@ flowchart LR
   I --> D["Zero-latency Direct path"]
   M --> E["Envelope + onset detector"]
   M --> DS["Low-pass + 12 kHz downsample"]
-  DS --> Y["512-sample YIN-style tracker"]
+  DS --> Y["384-sample YIN-style tracker"]
   Y --> C["Confidence + pitch state"]
   E --> Q["Onset-gated syllable sequencer"]
   C --> Q
   Q --> P["Procedural formant voice"]
-  Q --> S["Pitch-synchronous sample voice"]
+  Q --> S["Zoned sample voice"]
   P --> V["Voice envelope + level"]
   S --> V
   D --> O["Mix + output gain"]
@@ -26,9 +26,11 @@ The UI/host side parses phrase text into double-buffered fixed token arrays. Voi
 
 ## Tracking
 
-The analysis path low-passes the input and downsamples it to 12 kHz. A 512-sample causal window gives approximately 42.7 ms of pitch history, with a 32-sample analysis hop. The tracker computes the YIN cumulative mean normalized difference, chooses a threshold minimum, and applies parabolic lag interpolation. Confidence and the E2–E6 range gate new notes. An active voice holds its last reliable pitch through dropouts up to 300 ms, then enters the configured release instead of cutting abruptly or producing a random note.
+The analysis path low-passes the input and downsamples it to 12 kHz. A 384-sample causal window gives 32 ms of pitch history, with a 24-sample (2 ms) analysis hop. The tracker computes the YIN cumulative mean normalized difference, chooses a threshold minimum, and applies parabolic lag interpolation. Confidence and the E2–E6 range gate new notes.
 
-The onset detector uses fast/slow envelope followers, a configurable input gate, ratio threshold, hysteresis, and a 50 ms refractory interval. A new onset invalidates stale pitch state and must receive two stable, high-confidence post-onset analyses before it can advance the sequencer. This rejects unpitched pick transients and incidental pickup noise. Pitch updates alone retune an already active token, which preserves legato movement, vibrato, and bends.
+The onset detector uses fast/slow envelope followers, a configurable input gate, ratio threshold, hysteresis, and a 50 ms refractory interval. A new onset clears the old analysis window and must receive two stable, high-confidence post-onset analyses before it can advance the sequencer. This rejects unpitched pick transients, incidental pickup noise, and contamination from the preceding note. During a sustain, octave-related one-hop errors are folded back to the accepted pitch and large non-harmonic jumps must persist before acceptance; normal vibrato, bends, and legato motion pass immediately.
+
+Voice gating follows the input level rather than pitch-confidence dropouts. The input follower supplies brief hysteresis around the threshold, then starts the configured release as soon as the guitar falls silent. Attack and Release values are defined as time to settle within 60 dB, so an 80 ms release is effectively silent after about 80 ms instead of treating 80 ms as a multi-second exponential tail.
 
 ## Voices
 

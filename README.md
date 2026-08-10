@@ -79,7 +79,7 @@ See [the voice-pack authoring guide](docs/VOICE_PACKS.md) for the manifest schem
 
 ## Architecture and quality
 
-The C++17 engine uses a 12 kHz analysis path, a causal 512-sample YIN-style tracker, onset-driven sequencing, and an allocation-free render loop. Pack parsing, WAV decoding, and file operations happen outside the audio callback. Read [the architecture](docs/ARCHITECTURE.md) and [validation guide](docs/TESTING.md).
+The C++17 engine uses a 12 kHz analysis path, a causal 384-sample YIN-style tracker, onset-driven sequencing, harmonic-jump rejection, and an allocation-free render loop. Pack parsing, WAV decoding, and file operations happen outside the audio callback. Read [the architecture](docs/ARCHITECTURE.md) and [validation guide](docs/TESTING.md).
 
 ## Inspiration and intellectual property
 

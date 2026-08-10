@@ -97,9 +97,10 @@ double ProceduralVoice::noise() {
 double ProceduralVoice::process(const EngineParameters& parameters) {
   const double attackSeconds = std::max(0.0005, parameters.attackMs * 0.001);
   const double releaseSeconds = std::max(0.005, parameters.releaseMs * 0.001);
+  constexpr double kSettle60dB = 6.907755278982137;
   const double envelopeCoefficient = mGate
-    ? 1.0 - std::exp(-1.0 / (attackSeconds * mSampleRate))
-    : 1.0 - std::exp(-1.0 / (releaseSeconds * mSampleRate));
+    ? 1.0 - std::exp(-kSettle60dB / (attackSeconds * mSampleRate))
+    : 1.0 - std::exp(-kSettle60dB / (releaseSeconds * mSampleRate));
   mEnvelope += ((mGate ? 1.0 : 0.0) - mEnvelope) * envelopeCoefficient;
   if (mEnvelope < 1.0e-8 && !mGate)
     return 0.0;
@@ -137,4 +138,3 @@ double ProceduralVoice::process(const EngineParameters& parameters) {
 }
 
 } // namespace syllabender
-

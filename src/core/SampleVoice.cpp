@@ -68,7 +68,10 @@ double SampleVoice::process(const EngineParameters& parameters) {
     return 0.0;
   const double attack = std::max(0.0005, parameters.attackMs * 0.001);
   const double release = std::max(0.005, parameters.releaseMs * 0.001);
-  const double coefficient = 1.0 - std::exp(-1.0 / ((mGate ? attack : release) * mOutputRate));
+  // Attack and release controls describe the time to settle within 60 dB,
+  // rather than an RC time constant that would ring for many times the label.
+  constexpr double kSettle60dB = 6.907755278982137;
+  const double coefficient = 1.0 - std::exp(-kSettle60dB / ((mGate ? attack : release) * mOutputRate));
   mEnvelope += ((mGate ? 1.0 : 0.0) - mEnvelope) * coefficient;
   if (mEnvelope < 1.0e-8 && !mGate)
     return 0.0;

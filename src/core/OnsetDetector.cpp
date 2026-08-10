@@ -8,7 +8,7 @@ namespace syllabender {
 void OnsetDetector::prepare(double sampleRate) {
   mSampleRate = std::max(8000.0, sampleRate);
   mAttackCoeff = std::exp(-1.0 / (0.0025 * mSampleRate));
-  mReleaseCoeff = std::exp(-1.0 / (0.070 * mSampleRate));
+  mReleaseCoeff = std::exp(-1.0 / (0.025 * mSampleRate));
   reset();
 }
 
@@ -47,4 +47,3 @@ bool OnsetDetector::process(double sample, double sensitivity, double gateDb) {
 }
 
 } // namespace syllabender
-
