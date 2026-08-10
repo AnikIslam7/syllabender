@@ -11,7 +11,7 @@ No paid Apple Developer account is needed for local builds or ad-hoc-signed GitH
 
 ## Dependencies
 
-Run `./scripts/bootstrap-deps.sh`. It checks out iPlug2 and the Steinberg VST3 SDK at the exact commits in `dependencies.lock`, verifies the SHA-256 of iPlug2's prebuilt macOS graphics archive, and applies the small documented standalone-default patch. `third_party/` is ignored by Git.
+Run `./scripts/bootstrap-deps.sh`. It checks out iPlug2 and the Steinberg VST3 SDK at the exact commits in `dependencies.lock`, verifies the SHA-256 of iPlug2's prebuilt macOS graphics archive, and applies the small documented standalone-default patch. Those large dependencies are ignored by Git. The compact Signalsmith headers used only by the offline voice-zone renderer are vendored with their license texts.
 
 ## Fast DSP build
 
@@ -36,6 +36,18 @@ lipo -info build/macos-universal/out/Syllabender.app/Contents/MacOS/Syllabender
 lipo -info build/macos-universal/out/Syllabender.component/Contents/MacOS/Syllabender
 lipo -info build/macos-universal/out/Syllabender.vst3/Contents/MacOS/Syllabender
 ```
+
+## Regenerate a recorded voice pack
+
+The voice preparation script cleans and levels source recordings, then invokes the offline Signalsmith renderer to create the hidden pitch zones:
+
+```bash
+cmake --build --preset core-debug --target syllabender_voice_zone_tool --parallel
+python3 tools/prepare_recorded_voice.py path/to/source-wavs path/to/Voice.syllabenderpack \
+  --zone-tool build/core-debug/syllabender_voice_zone_tool
+```
+
+The renderer is a build-time authoring tool only; it is not linked into the AU, VST3, or standalone app.
 
 ## Package
 

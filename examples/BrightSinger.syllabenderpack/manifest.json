@@ -2,26 +2,813 @@
   "schema_version": 1,
   "id": "io.github.anikislam7.syllabender.brightsinger",
   "name": "Bright Singer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "AnikIslam7",
   "license": "MIT",
   "tokens": {
-    "ah":  { "attack": "samples/ah-attack.wav",  "sustain": "samples/ah-sustain.wav",  "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
-    "eh":  { "attack": "samples/eh-attack.wav",  "sustain": "samples/eh-sustain.wav",  "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
-    "ee":  { "attack": "samples/ee-attack.wav",  "sustain": "samples/ee-sustain.wav",  "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
-    "oh":  { "attack": "samples/oh-attack.wav",  "sustain": "samples/oh-sustain.wav",  "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
-    "oo":  { "attack": "samples/oo-attack.wav",  "sustain": "samples/oo-sustain.wav",  "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
-    "la":  { "attack": "samples/la-attack.wav",  "sustain": "samples/la-sustain.wav",  "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
-    "li":  { "attack": "samples/li-attack.wav",  "sustain": "samples/li-sustain.wav",  "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
-    "loo": { "attack": "samples/loo-attack.wav", "sustain": "samples/loo-sustain.wav", "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
-    "na":  { "attack": "samples/na-attack.wav",  "sustain": "samples/na-sustain.wav",  "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
-    "nya": { "attack": "samples/nya-attack.wav", "sustain": "samples/nya-sustain.wav", "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
-    "ma":  { "attack": "samples/ma-attack.wav",  "sustain": "samples/ma-sustain.wav",  "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
-    "pa":  { "attack": "samples/pa-attack.wav",  "sustain": "samples/pa-sustain.wav",  "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 },
-    "ya":  { "attack": "samples/ya-attack.wav",  "sustain": "samples/ya-sustain.wav",  "root_note": 48, "loop_start": 0, "loop_end": 76800, "gain_db": 0 }
+    "ah": {
+      "zones": [
+        {
+          "attack": "samples/ah-m40-attack.wav",
+          "sustain": "samples/ah-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ah-m48-attack.wav",
+          "sustain": "samples/ah-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ah-m56-attack.wav",
+          "sustain": "samples/ah-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ah-m64-attack.wav",
+          "sustain": "samples/ah-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ah-m72-attack.wav",
+          "sustain": "samples/ah-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ah-m80-attack.wav",
+          "sustain": "samples/ah-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ah-m88-attack.wav",
+          "sustain": "samples/ah-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    },
+    "eh": {
+      "zones": [
+        {
+          "attack": "samples/eh-m40-attack.wav",
+          "sustain": "samples/eh-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/eh-m48-attack.wav",
+          "sustain": "samples/eh-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/eh-m56-attack.wav",
+          "sustain": "samples/eh-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/eh-m64-attack.wav",
+          "sustain": "samples/eh-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/eh-m72-attack.wav",
+          "sustain": "samples/eh-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/eh-m80-attack.wav",
+          "sustain": "samples/eh-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/eh-m88-attack.wav",
+          "sustain": "samples/eh-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    },
+    "ee": {
+      "zones": [
+        {
+          "attack": "samples/ee-m40-attack.wav",
+          "sustain": "samples/ee-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ee-m48-attack.wav",
+          "sustain": "samples/ee-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ee-m56-attack.wav",
+          "sustain": "samples/ee-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ee-m64-attack.wav",
+          "sustain": "samples/ee-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ee-m72-attack.wav",
+          "sustain": "samples/ee-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ee-m80-attack.wav",
+          "sustain": "samples/ee-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ee-m88-attack.wav",
+          "sustain": "samples/ee-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    },
+    "oh": {
+      "zones": [
+        {
+          "attack": "samples/oh-m40-attack.wav",
+          "sustain": "samples/oh-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/oh-m48-attack.wav",
+          "sustain": "samples/oh-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/oh-m56-attack.wav",
+          "sustain": "samples/oh-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/oh-m64-attack.wav",
+          "sustain": "samples/oh-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/oh-m72-attack.wav",
+          "sustain": "samples/oh-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/oh-m80-attack.wav",
+          "sustain": "samples/oh-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/oh-m88-attack.wav",
+          "sustain": "samples/oh-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    },
+    "oo": {
+      "zones": [
+        {
+          "attack": "samples/oo-m40-attack.wav",
+          "sustain": "samples/oo-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/oo-m48-attack.wav",
+          "sustain": "samples/oo-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/oo-m56-attack.wav",
+          "sustain": "samples/oo-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/oo-m64-attack.wav",
+          "sustain": "samples/oo-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/oo-m72-attack.wav",
+          "sustain": "samples/oo-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/oo-m80-attack.wav",
+          "sustain": "samples/oo-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/oo-m88-attack.wav",
+          "sustain": "samples/oo-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    },
+    "la": {
+      "zones": [
+        {
+          "attack": "samples/la-m40-attack.wav",
+          "sustain": "samples/la-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/la-m48-attack.wav",
+          "sustain": "samples/la-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/la-m56-attack.wav",
+          "sustain": "samples/la-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/la-m64-attack.wav",
+          "sustain": "samples/la-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/la-m72-attack.wav",
+          "sustain": "samples/la-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/la-m80-attack.wav",
+          "sustain": "samples/la-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/la-m88-attack.wav",
+          "sustain": "samples/la-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    },
+    "li": {
+      "zones": [
+        {
+          "attack": "samples/li-m40-attack.wav",
+          "sustain": "samples/li-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/li-m48-attack.wav",
+          "sustain": "samples/li-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/li-m56-attack.wav",
+          "sustain": "samples/li-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/li-m64-attack.wav",
+          "sustain": "samples/li-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/li-m72-attack.wav",
+          "sustain": "samples/li-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/li-m80-attack.wav",
+          "sustain": "samples/li-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/li-m88-attack.wav",
+          "sustain": "samples/li-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    },
+    "loo": {
+      "zones": [
+        {
+          "attack": "samples/loo-m40-attack.wav",
+          "sustain": "samples/loo-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/loo-m48-attack.wav",
+          "sustain": "samples/loo-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/loo-m56-attack.wav",
+          "sustain": "samples/loo-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/loo-m64-attack.wav",
+          "sustain": "samples/loo-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/loo-m72-attack.wav",
+          "sustain": "samples/loo-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/loo-m80-attack.wav",
+          "sustain": "samples/loo-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/loo-m88-attack.wav",
+          "sustain": "samples/loo-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    },
+    "na": {
+      "zones": [
+        {
+          "attack": "samples/na-m40-attack.wav",
+          "sustain": "samples/na-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/na-m48-attack.wav",
+          "sustain": "samples/na-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/na-m56-attack.wav",
+          "sustain": "samples/na-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/na-m64-attack.wav",
+          "sustain": "samples/na-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/na-m72-attack.wav",
+          "sustain": "samples/na-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/na-m80-attack.wav",
+          "sustain": "samples/na-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/na-m88-attack.wav",
+          "sustain": "samples/na-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    },
+    "nya": {
+      "zones": [
+        {
+          "attack": "samples/nya-m40-attack.wav",
+          "sustain": "samples/nya-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/nya-m48-attack.wav",
+          "sustain": "samples/nya-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/nya-m56-attack.wav",
+          "sustain": "samples/nya-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/nya-m64-attack.wav",
+          "sustain": "samples/nya-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/nya-m72-attack.wav",
+          "sustain": "samples/nya-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/nya-m80-attack.wav",
+          "sustain": "samples/nya-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/nya-m88-attack.wav",
+          "sustain": "samples/nya-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    },
+    "ma": {
+      "zones": [
+        {
+          "attack": "samples/ma-m40-attack.wav",
+          "sustain": "samples/ma-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ma-m48-attack.wav",
+          "sustain": "samples/ma-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ma-m56-attack.wav",
+          "sustain": "samples/ma-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ma-m64-attack.wav",
+          "sustain": "samples/ma-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ma-m72-attack.wav",
+          "sustain": "samples/ma-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ma-m80-attack.wav",
+          "sustain": "samples/ma-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ma-m88-attack.wav",
+          "sustain": "samples/ma-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    },
+    "pa": {
+      "zones": [
+        {
+          "attack": "samples/pa-m40-attack.wav",
+          "sustain": "samples/pa-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/pa-m48-attack.wav",
+          "sustain": "samples/pa-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/pa-m56-attack.wav",
+          "sustain": "samples/pa-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/pa-m64-attack.wav",
+          "sustain": "samples/pa-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/pa-m72-attack.wav",
+          "sustain": "samples/pa-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/pa-m80-attack.wav",
+          "sustain": "samples/pa-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/pa-m88-attack.wav",
+          "sustain": "samples/pa-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    },
+    "ya": {
+      "zones": [
+        {
+          "attack": "samples/ya-m40-attack.wav",
+          "sustain": "samples/ya-m40-sustain.wav",
+          "root_note": 40,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ya-m48-attack.wav",
+          "sustain": "samples/ya-m48-sustain.wav",
+          "root_note": 48,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ya-m56-attack.wav",
+          "sustain": "samples/ya-m56-sustain.wav",
+          "root_note": 56,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ya-m64-attack.wav",
+          "sustain": "samples/ya-m64-sustain.wav",
+          "root_note": 64,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ya-m72-attack.wav",
+          "sustain": "samples/ya-m72-sustain.wav",
+          "root_note": 72,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ya-m80-attack.wav",
+          "sustain": "samples/ya-m80-sustain.wav",
+          "root_note": 80,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        },
+        {
+          "attack": "samples/ya-m88-attack.wav",
+          "sustain": "samples/ya-m88-sustain.wav",
+          "root_note": 88,
+          "loop_start": 0,
+          "loop_end": 76800,
+          "gain_db": 0
+        }
+      ]
+    }
   },
   "groups": {
-    "scat": ["la", "li", "loo", "ah", "pa"],
-    "random": ["ah", "eh", "ee", "oh", "oo", "la", "li", "loo", "na", "nya", "ma", "pa", "ya"]
+    "scat": [
+      "la",
+      "li",
+      "loo",
+      "ah",
+      "pa"
+    ],
+    "random": [
+      "ah",
+      "eh",
+      "ee",
+      "oh",
+      "oo",
+      "la",
+      "li",
+      "loo",
+      "na",
+      "nya",
+      "ma",
+      "pa",
+      "ya"
+    ]
   }
 }

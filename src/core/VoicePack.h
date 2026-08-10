@@ -18,8 +18,10 @@ struct VoiceSample {
   std::size_t loopStart = 0;
   std::size_t loopEnd = 0;
   double gainDb = 0.0;
-  // Positive-going glottal-cycle candidates, prepared off the audio thread.
-  std::vector<std::size_t> pitchMarks;
+};
+
+struct VoiceToken {
+  std::vector<VoiceSample> zones;
 };
 
 struct VoicePack {
@@ -28,11 +30,12 @@ struct VoicePack {
   std::string version;
   std::string author;
   std::string license;
-  std::array<std::optional<VoiceSample>, kTokenNames.size()> tokens;
+  std::array<std::optional<VoiceToken>, kTokenNames.size()> tokens;
   std::vector<Token> scatGroup;
   std::vector<Token> randomGroup;
 
   const VoiceSample* sample(Token token) const;
+  const VoiceSample* sample(Token token, double frequencyHz) const;
 };
 
 class VoicePackLoader {

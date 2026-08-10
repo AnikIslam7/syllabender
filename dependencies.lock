@@ -5,3 +5,7 @@ VST3_SDK_URL=https://github.com/steinbergmedia/vst3sdk.git
 VST3_SDK_COMMIT=58f8da7936800732561402d7936584ca4505de07
 IPLUG2_MAC_DEPS_URL=https://github.com/iPlug2/iPlug2/releases/download/v1.0.0-beta/IPLUG2_DEPS_MAC.zip
 IPLUG2_MAC_DEPS_SHA256=9bcff0d33ac6e9aea9e1b69a6834e04b277d084ffb616e923cbbd11f7a5f67f9
+SIGNALSMITH_STRETCH_URL=https://github.com/Signalsmith-Audio/signalsmith-stretch.git
+SIGNALSMITH_STRETCH_COMMIT=57b93f4e9206a089a45387eaa39bdc9f310d3308
+SIGNALSMITH_LINEAR_URL=https://github.com/Signalsmith-Audio/linear.git
+SIGNALSMITH_LINEAR_COMMIT=5668673560146a9cfe38c25315071e3fd68c8317

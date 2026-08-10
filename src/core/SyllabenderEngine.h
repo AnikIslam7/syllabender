@@ -42,6 +42,8 @@ private:
   double mConfidence = 0.0;
   int mDropoutSamples = 0;
   int mPendingOnsetSamples = 0;
+  int mConfirmedPitchFrames = 0;
+  double mCandidatePitchHz = 0.0;
   bool mPendingOnset = false;
   bool mVoiceActive = false;
 

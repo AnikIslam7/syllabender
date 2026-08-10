@@ -8,7 +8,10 @@ the processed attack and sustain WAV files selected for redistribution.
 from __future__ import annotations
 
 import argparse
+import json
 import math
+import subprocess
+import tempfile
 import wave
 from pathlib import Path
 
@@ -18,15 +21,15 @@ import numpy as np
 SAMPLE_RATE = 48_000
 FFT_SIZE = 2048
 HOP = 256
-TARGET_FREQUENCY = 130.812783  # C3 / MIDI 48; close to the recorded performances
-TARGET_FORMANT_SHIFT = 4.0
-TARGET_RMS_DB = -18.0
+TARGET_FORMANT_SHIFT = 3.0
+TARGET_RMS_DB = -19.0
 SUSTAIN_SECONDS = 1.6
+ZONE_ROOTS = (40, 48, 56, 64, 72, 80, 88)
 TOKENS = ("ah", "eh", "ee", "oh", "oo", "la", "li", "loo", "na", "nya", "ma", "pa", "ya")
 ATTACK_SECONDS = {
-    "ah": 0.16, "eh": 0.16, "ee": 0.16, "oh": 0.16, "oo": 0.16,
-    "la": 0.22, "li": 0.22, "loo": 0.22, "na": 0.24, "nya": 0.28,
-    "ma": 0.24, "pa": 0.22, "ya": 0.24,
+    "ah": 0.26, "eh": 0.26, "ee": 0.26, "oh": 0.26, "oo": 0.26,
+    "la": 0.46, "li": 0.46, "loo": 0.46, "na": 0.52, "nya": 0.58,
+    "ma": 0.52, "pa": 0.46, "ya": 0.52,
 }
 
 
@@ -166,72 +169,25 @@ def median_pitch(samples: np.ndarray, start: int, end: int) -> float:
     return float(np.median(values))
 
 
-def phase_vocoder_stretch(samples: np.ndarray, rate: float, target_length: int) -> np.ndarray:
-    spectrum, window = stft(samples)
-    time_steps = np.arange(0.0, spectrum.shape[1] - 1, rate)
-    phase_advance = 2.0 * math.pi * HOP * np.arange(spectrum.shape[0]) / FFT_SIZE
-    phase = np.angle(spectrum[:, 0])
-    output = np.empty((spectrum.shape[0], len(time_steps)), dtype=np.complex128)
-    for output_index, step in enumerate(time_steps):
-        source_index = int(math.floor(step))
-        fraction = step - source_index
-        first = spectrum[:, source_index]
-        second = spectrum[:, source_index + 1]
-        magnitude = (1.0 - fraction) * np.abs(first) + fraction * np.abs(second)
-        difference = np.angle(second) - np.angle(first) - phase_advance
-        difference -= 2.0 * math.pi * np.round(difference / (2.0 * math.pi))
-        phase += phase_advance + difference
-        output[:, output_index] = magnitude * np.exp(1j * phase)
-    return istft(output, window, target_length)
-
-
-def pitch_shift(samples: np.ndarray, semitones: float) -> np.ndarray:
-    ratio = 2.0 ** (semitones / 12.0)
-    compressed_length = max(FFT_SIZE * 2, int(round(len(samples) / ratio)))
-    positions = np.linspace(0.0, len(samples) - 1.0, compressed_length)
-    compressed = np.interp(positions, np.arange(len(samples)), samples)
-    return phase_vocoder_stretch(compressed, 1.0 / ratio, len(samples))
-
-
-def move_formants(samples: np.ndarray, semitones: float) -> np.ndarray:
-    spectrum, window = stft(samples)
-    magnitude = np.maximum(np.abs(spectrum), 1e-9)
-    phase = np.angle(spectrum)
-    cepstrum = np.fft.irfft(np.log(magnitude).T, n=FFT_SIZE, axis=1)
-    liftered = np.zeros_like(cepstrum)
-    cutoff = 52
-    liftered[:, :cutoff] = cepstrum[:, :cutoff]
-    liftered[:, -cutoff + 1:] = cepstrum[:, -cutoff + 1:]
-    envelope = np.exp(np.fft.rfft(liftered, n=FFT_SIZE, axis=1).real).T
-    residual = magnitude / np.maximum(envelope, 1e-7)
-    frequencies = np.linspace(0.0, SAMPLE_RATE / 2.0, envelope.shape[0])
-    factor = 2.0 ** (semitones / 12.0)
-    source_frequencies = np.clip(frequencies / factor, 0.0, frequencies[-1])
-    moved = np.empty_like(envelope)
-    for frame in range(envelope.shape[1]):
-        moved[:, frame] = np.interp(source_frequencies, frequencies, envelope[:, frame])
-    return istft(residual * moved * np.exp(1j * phase), window, len(samples))
-
-
 def warm_tone(samples: np.ndarray) -> np.ndarray:
     """Apply a broad warmth lift and gently tame nasal/raspy upper mids."""
     spectrum, window = stft(samples)
     frequencies = np.linspace(0.0, SAMPLE_RATE / 2.0, spectrum.shape[0])
     safe = np.maximum(frequencies, 30.0)
-    warmth = 1.7 * np.exp(-0.5 * (np.log2(safe / 340.0) / 0.85) ** 2)
-    upper_mid_cut = -2.8 * np.exp(-0.5 * (np.log2(safe / 3800.0) / 0.72) ** 2)
-    air_tame = -3.5 / (1.0 + np.exp(-(frequencies - 7200.0) / 900.0))
+    warmth = 2.4 * np.exp(-0.5 * (np.log2(safe / 360.0) / 0.90) ** 2)
+    upper_mid_cut = -4.2 * np.exp(-0.5 * (np.log2(safe / 3900.0) / 0.74) ** 2)
+    air_tame = -5.0 / (1.0 + np.exp(-(frequencies - 7200.0) / 900.0))
     gain = 10.0 ** ((warmth + upper_mid_cut + air_tame) / 20.0)
     return istft(spectrum * gain[:, None], window, len(samples))
 
 
 def soft_compress(samples: np.ndarray) -> np.ndarray:
     """Round peaks without the buzzy edge of a hard limiter."""
-    drive = 1.28
+    drive = 1.16
     return np.tanh(samples * drive) / np.tanh(drive)
 
 
-def prepare(token: str, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
+def prepare_source(samples: np.ndarray) -> tuple[np.ndarray, float]:
     voice_start, voice_end = active_bounds(samples)
     source_pitch = median_pitch(samples, voice_start, voice_end)
     samples = denoise(samples, voice_start)
@@ -241,9 +197,10 @@ def prepare(token: str, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray, fl
     samples = samples[max(0, voice_start - pre_roll):min(len(samples), voice_end + post_roll)]
     samples -= float(np.mean(samples[:min(len(samples), int(0.06 * SAMPLE_RATE))]))
 
-    pitch_semitones = 12.0 * math.log2(TARGET_FREQUENCY / source_pitch)
-    samples = pitch_shift(samples, pitch_semitones)
-    samples = move_formants(samples, TARGET_FORMANT_SHIFT - pitch_semitones)
+    return samples, source_pitch
+
+
+def split_zone(token: str, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     samples = warm_tone(samples)
 
     attack_frames = min(len(samples), int(ATTACK_SECONDS[token] * SAMPLE_RATE))
@@ -269,23 +226,70 @@ def prepare(token: str, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray, fl
     fade = min(int(0.008 * SAMPLE_RATE), len(attack) // 4)
     if fade:
         attack[:fade] *= np.sin(np.linspace(0.0, math.pi / 2.0, fade)) ** 2
-    return attack, sustain, source_pitch
+    return attack, sustain
+
+
+def make_manifest() -> dict:
+    tokens = {}
+    for token in TOKENS:
+        zones = []
+        for root in ZONE_ROOTS:
+            stem = f"{token}-m{root}"
+            zones.append({
+                "attack": f"samples/{stem}-attack.wav",
+                "sustain": f"samples/{stem}-sustain.wav",
+                "root_note": root,
+                "loop_start": 0,
+                "loop_end": int(SUSTAIN_SECONDS * SAMPLE_RATE),
+                "gain_db": 0,
+            })
+        tokens[token] = {"zones": zones}
+    return {
+        "schema_version": 1,
+        "id": "io.github.anikislam7.syllabender.brightsinger",
+        "name": "Bright Singer",
+        "version": "1.1.0",
+        "author": "AnikIslam7",
+        "license": "MIT",
+        "tokens": tokens,
+        "groups": {
+            "scat": ["la", "li", "loo", "ah", "pa"],
+            "random": list(TOKENS),
+        },
+    }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--zone-tool", type=Path, required=True)
     args = parser.parse_args()
     output = args.output / "samples"
     output.mkdir(parents=True, exist_ok=True)
-    for token in TOKENS:
-        attack, sustain, source_pitch = prepare(token, read_pcm24(args.source / f"{token}.wav"))
-        write_pcm24(output / f"{token}-attack.wav", attack)
-        write_pcm24(output / f"{token}-sustain.wav", sustain)
-        correction = 12.0 * math.log2(TARGET_FREQUENCY / source_pitch)
-        print(f"{token:>3}: source {source_pitch:6.1f} Hz, correction {correction:+5.2f} st, "
-              f"attack {len(attack) / SAMPLE_RATE:.2f} s, sustain {len(sustain) / SAMPLE_RATE:.2f} s")
+    if not args.zone_tool.is_file():
+        raise ValueError(f"Voice-zone renderer not found: {args.zone_tool}")
+    with tempfile.TemporaryDirectory(prefix="syllabender-voice-") as temporary:
+        temporary = Path(temporary)
+        for token in TOKENS:
+            source, source_pitch = prepare_source(read_pcm24(args.source / f"{token}.wav"))
+            source_path = temporary / f"{token}-source.wav"
+            write_pcm24(source_path, source)
+            source_midi = 69.0 + 12.0 * math.log2(source_pitch / 440.0)
+            for root in ZONE_ROOTS:
+                rendered_path = temporary / f"{token}-m{root}.wav"
+                subprocess.run([
+                    str(args.zone_tool.resolve()), str(source_path), str(rendered_path),
+                    str(root - source_midi), str(TARGET_FORMANT_SHIFT), str(source_pitch),
+                ], check=True)
+                attack, sustain = split_zone(token, read_pcm24(rendered_path))
+                stem = f"{token}-m{root}"
+                write_pcm24(output / f"{stem}-attack.wav", attack)
+                write_pcm24(output / f"{stem}-sustain.wav", sustain)
+            print(f"{token:>3}: source {source_pitch:6.1f} Hz -> {len(ZONE_ROOTS)} pitch zones")
+    with (args.output / "manifest.json").open("w", encoding="utf-8") as stream:
+        json.dump(make_manifest(), stream, indent=2)
+        stream.write("\n")
 
 
 if __name__ == "__main__":

@@ -246,6 +246,24 @@ void testVoicePack() {
     stream << hostile;
   }
   check(!syllabender::VoicePackLoader::load(root), "voice pack rejects traversal path");
+
+  const std::string duplicateZones = R"JSON({
+    "schema_version": 1,
+    "id": "io.github.duplicate.zones",
+    "name": "Duplicate Zones",
+    "version": "1.0.0",
+    "author": "Nobody",
+    "license": "MIT",
+    "tokens": { "ah": { "zones": [
+      { "sustain": "samples/ah.wav", "root_note": 60, "loop_start": 512, "loop_end": 3500 },
+      { "sustain": "samples/ah.wav", "root_note": 60, "loop_start": 512, "loop_end": 3500 }
+    ] } }
+  })JSON";
+  {
+    std::ofstream stream(root / "manifest.json");
+    stream << duplicateZones;
+  }
+  check(!syllabender::VoicePackLoader::load(root), "voice pack rejects duplicate pitch-zone roots");
   std::filesystem::remove_all(root);
 }
 
@@ -369,6 +387,65 @@ void testEngineConfidenceHold() {
   check(!engine.snapshot().voiced, "voice releases after the bounded confidence hold");
 }
 
+void testSilenceAndPickNoiseRejection() {
+  constexpr double sampleRate = 48000.0;
+  syllabender::EngineParameters parameters;
+  parameters.gateDb = -38.0;
+  parameters.sensitivity = 0.55;
+
+  auto render = [&](syllabender::SyllabenderEngine& engine, int frames, auto sampleForFrame) {
+    std::vector<double> input(frames);
+    std::vector<double> output(frames);
+    for (int index = 0; index < frames; ++index)
+      input[index] = sampleForFrame(index);
+    const double* inputs[] = {input.data()};
+    double* outputs[] = {output.data()};
+    engine.process(inputs, outputs, 1, 1, frames, parameters);
+    double energy = 0.0;
+    for (const double sample : output)
+      energy += sample * sample;
+    return energy;
+  };
+
+  syllabender::SyllabenderEngine silentEngine;
+  silentEngine.prepare(sampleRate, 64);
+  std::uint32_t noiseState = 0x12345678u;
+  const double noiseEnergy = render(silentEngine, 48000, [&](int) {
+    noiseState = noiseState * 1664525u + 1013904223u;
+    return (static_cast<double>(noiseState >> 8u) / 8388608.0 - 1.0) * 0.006;
+  });
+  check(!silentEngine.snapshot().voiced && noiseEnergy < 1.0e-12,
+        "pickup noise below the default gate produces no voice");
+
+  syllabender::SyllabenderEngine transientEngine;
+  transientEngine.prepare(sampleRate, 64);
+  noiseState = 0x87654321u;
+  const double transientEnergy = render(transientEngine, 24000, [&](int index) {
+    if (index >= 1000)
+      return 0.0;
+    noiseState = noiseState * 1664525u + 1013904223u;
+    const double noise = static_cast<double>(noiseState >> 8u) / 8388608.0 - 1.0;
+    return noise * 0.75 * std::exp(-index / 180.0);
+  });
+  check(!transientEngine.snapshot().voiced && transientEnergy < 1.0e-12,
+        "an unpitched pick transient is not mistaken for a sung note");
+
+  syllabender::SyllabenderEngine pickedNoteEngine;
+  pickedNoteEngine.prepare(sampleRate, 64);
+  noiseState = 0x31415926u;
+  render(pickedNoteEngine, 24000, [&](int index) {
+    noiseState = noiseState * 1664525u + 1013904223u;
+    const double pick = index < 900
+      ? (static_cast<double>(noiseState >> 8u) / 8388608.0 - 1.0) * 0.65 * std::exp(-index / 180.0)
+      : 0.0;
+    const double noteEnvelope = index < 500 ? index / 500.0 : 1.0;
+    return pick + noteEnvelope * 0.55 * std::sin(2.0 * 3.14159265358979323846 * 220.0 * index / sampleRate);
+  });
+  check(pickedNoteEngine.snapshot().voiced &&
+        std::abs(centsBetween(pickedNoteEngine.snapshot().voiceFrequencyHz, 220.0)) < 25.0,
+        "a noisy pick waits for and then follows the stable guitar fundamental");
+}
+
 void testRecordedSingerEngine() {
 #ifdef SYLLABENDER_SOURCE_DIR
   const auto loaded = syllabender::VoicePackLoader::load(
@@ -376,6 +453,10 @@ void testRecordedSingerEngine() {
   check(static_cast<bool>(loaded), "bundled recorded singer loads for engine test: " + loaded.error);
   if (!loaded)
     return;
+  check(loaded.pack->sample(syllabender::Token::Ah, 82.406889)->rootMidi == 40 &&
+        loaded.pack->sample(syllabender::Token::Ah, 261.625565)->rootMidi == 56 &&
+        loaded.pack->sample(syllabender::Token::Ah, 1318.510228)->rootMidi == 88,
+        "recorded singer selects the nearest hidden pitch zone across E2-E6");
 
   syllabender::SyllabenderEngine engine;
   engine.prepare(48000.0, 64);
@@ -441,7 +522,7 @@ void testRecordedSingerEngine() {
       sample = voice.process(parameters);
     const double measured = estimateFrequencyNear(rendered, expected, 48000.0);
     check(std::abs(centsBetween(measured, expected)) <= 45.0,
-          "pitch-synchronous singer renders " + std::to_string(expected) + " Hz, got " + std::to_string(measured));
+          "zoned singer renders " + std::to_string(expected) + " Hz, got " + std::to_string(measured));
   }
 #endif
 }
@@ -463,6 +544,7 @@ int main() {
   testEngineProducesVoice();
   testEngineLatencyAndLegato();
   testEngineConfidenceHold();
+  testSilenceAndPickNoiseRejection();
   testRecordedSingerEngine();
 
   if (failures == 0) {

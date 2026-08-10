@@ -27,7 +27,7 @@ The result is intentionally characterful rather than natural speech synthesis: a
 2. Insert **Audio FX → AnikIslam7 → Syllabender**.
 3. Use a clean, single-note input. Start with the **Nya Lead** preset.
 4. Set Logic's I/O buffer to 64 samples, enable input monitoring, and keep Low Latency Mode available for larger sessions.
-5. Adjust **Gate** until muted strings are quiet, then raise **Track** only as needed.
+5. Start with **Gate** at its –38 dB default. Raise it until muted strings are quiet, then raise **Track** only as needed.
 
 `Bend` follows continuous pitch; `Snap` quantizes to the nearest semitone. The active effect is voice-only until **Direct** is raised. Host bypass always returns the original input.
 
@@ -65,11 +65,11 @@ cmake --preset macos-universal
 cmake --build --preset macos-universal --parallel
 ```
 
-Outputs are placed in `build/macos-universal/out/`. Dependencies are checksum- or commit-pinned in [`dependencies.lock`](dependencies.lock) and kept out of Git. Build details are in [docs/BUILDING.md](docs/BUILDING.md).
+Outputs are placed in `build/macos-universal/out/`. Dependency revisions are pinned in [`dependencies.lock`](dependencies.lock); the small offline voice-renderer headers are vendored with their licenses, while the larger plug-in SDK dependencies are downloaded during bootstrap. Build details are in [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Voice packs
 
-**Bright Singer** is the default recorded voice. AnikIslam7 performed and MIT-licensed its original syllables; the published assets are gently denoised and tuned near their recorded C3 register, formant-shaped, warmed, level-matched, and divided into consonant attacks and pitch-synchronous vowels. **Paper Robot** remains the deterministic procedural reference pack. Validate either with:
+**Bright Singer** is the default recorded voice. AnikIslam7 performed and MIT-licensed its original syllables; the published assets are gently denoised, formant-shaped, warmed, level-matched, and rendered into seven hidden E2–E6 pitch zones. The UI still presents one cohesive voice, while the engine selects the nearest zone to avoid extreme real-time transposition. **Paper Robot** remains the deterministic procedural reference pack. Validate either with:
 
 ```bash
 build/core-debug/syllabender_pack_tool validate path/to/Voice.syllabenderpack

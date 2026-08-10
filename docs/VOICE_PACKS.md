@@ -11,7 +11,7 @@ A Syllabender voice pack is a directory whose name ends in `.syllabenderpack`. I
 - Put noisy consonant attacks before the stable loop region.
 - Keep the complete unpacked bundle below 128 MB.
 
-Playback uses a short transposed attack, a 45 ms attack-to-sustain blend, and pitch-synchronous overlap/add for the looped sustain. Syllabender derives cycle marks when the pack loads. A clean, stable, accurately declared root pitch still gives the best result.
+Playback uses cubic interpolation with 30 ms attack-to-sustain and loop-boundary crossfades. A token may declare one sample or 1–16 pitch zones; Syllabender selects the nearest root at each picked onset. Multiple zones reduce sampler artifacts over a wide playing range. A clean, stable, accurately declared root pitch gives the best result.
 
 ## Manifest schema version 1
 
@@ -42,7 +42,18 @@ Playback uses a short transposed attack, a 45 ms attack-to-sustain blend, and pi
 
 Required top-level fields are `schema_version`, `id`, `name`, `version`, `author`, `license`, and a non-empty `tokens` object. `id` must be a stable reverse-DNS identifier. Do not reuse another installed pack's ID.
 
-Each token requires `sustain`, `root_note`, `loop_start`, and `loop_end`. `attack` and `gain_db` are optional. Supported token keys are:
+Each token either requires `sustain`, `root_note`, `loop_start`, and `loop_end`, or a `zones` array containing 1–16 objects with those fields. `attack` and `gain_db` are optional. Zone roots must be unique; zones are sorted by root note during validation. For example:
+
+```json
+"ah": {
+  "zones": [
+    { "sustain": "samples/ah-e2.wav", "root_note": 40, "loop_start": 0, "loop_end": 76800 },
+    { "sustain": "samples/ah-c4.wav", "root_note": 60, "loop_start": 0, "loop_end": 76800 }
+  ]
+}
+```
+
+Supported token keys are:
 
 ```text
 ah eh ee oh oo la li loo na nya ma pa ya
@@ -68,6 +79,6 @@ Validation is atomic. Syllabender rejects malformed JSON, duplicate JSON keys, u
 build/core-debug/syllabender_pack_tool render-example examples/PaperRobot.syllabenderpack
 ```
 
-`examples/BrightSinger.syllabenderpack` is the default recorded character voice. Its processed assets are MIT licensed by the source performer, AnikIslam7. Raw performances remain private and are excluded by `.gitignore`; maintainers can reproducibly prepare authorized local source WAVs with `tools/prepare_recorded_voice.py` and NumPy. The preparation pass applies conservative denoising, gentle pitch correction, youthful formant shaping, warm EQ, and soft compression. At playback, Syllabender uses pitch-synchronous overlap/add for sustains so guitar pitch changes do not drag the singer's formants up and down like an ordinary sampler.
+`examples/BrightSinger.syllabenderpack` is the default recorded character voice. Its processed assets are MIT licensed by the source performer, AnikIslam7. Raw performances remain private and are excluded by `.gitignore`; maintainers can reproducibly prepare authorized local source WAVs with `tools/prepare_recorded_voice.py`, NumPy, and the built `syllabender_voice_zone_tool`. The preparation pass applies conservative denoising, pinned high-quality pitch/formant rendering, warm EQ, soft compression, and seven hidden E2–E6 roots per token. At playback, live transposition stays within four semitones.
 
 Never package extracted commercial samples, character voices, model weights, or other assets without a license that explicitly allows redistribution.

@@ -328,47 +328,75 @@ std::vector<Token> parseGroup(const Json* groups, std::string_view name) {
   return result;
 }
 
-void preparePitchMarks(VoiceSample& sample) {
-  if (sample.sustain.size() < 4 || sample.sampleRate <= 0)
-    return;
-  const double rootHz = 440.0 * std::pow(2.0, (sample.rootMidi - 69.0) / 12.0);
-  const double expectedPeriod = static_cast<double>(sample.sampleRate) / rootHz;
-  const std::size_t margin = static_cast<std::size_t>(std::ceil(expectedPeriod * 2.2));
-  if (sample.loopEnd <= sample.loopStart + margin * 2)
-    return;
-
-  std::vector<std::size_t> crossings;
-  for (std::size_t index = sample.loopStart + margin; index + margin < sample.loopEnd; ++index) {
-    if (sample.sustain[index - 1] <= 0.0f && sample.sustain[index] > 0.0f)
-      crossings.push_back(index);
+std::optional<VoiceSample> loadVoiceSample(const Json& json, const std::filesystem::path& bundlePath,
+                                           const std::string& label, std::string& error) {
+  const std::string* sustainName = requiredString(json, "sustain", error);
+  const Json* rootNote = json.get("root_note");
+  const Json* loopStart = json.get("loop_start");
+  const Json* loopEnd = json.get("loop_end");
+  if (!sustainName || !rootNote || !rootNote->number() || !loopStart || !loopStart->number() ||
+      !loopEnd || !loopEnd->number()) {
+    error = "Voice zone requires sustain, root_note, loop_start, and loop_end: " + label;
+    return std::nullopt;
   }
-  if (crossings.empty())
-    return;
 
-  sample.pitchMarks.push_back(crossings.front());
-  while (true) {
-    const double expected = static_cast<double>(sample.pitchMarks.back()) + expectedPeriod;
-    auto nearest = std::lower_bound(crossings.begin(), crossings.end(), static_cast<std::size_t>(expected));
-    std::size_t candidate = nearest == crossings.end() ? crossings.back() : *nearest;
-    if (nearest != crossings.begin()) {
-      const std::size_t previous = *std::prev(nearest);
-      if (std::abs(static_cast<double>(previous) - expected) < std::abs(static_cast<double>(candidate) - expected))
-        candidate = previous;
+  std::filesystem::path sustainPath;
+  if (!safeAssetPath(bundlePath, *sustainName, sustainPath)) {
+    error = "Unsafe or missing sustain path for voice zone: " + label;
+    return std::nullopt;
+  }
+  auto sustain = loadWav(sustainPath, error);
+  if (!sustain)
+    return std::nullopt;
+
+  VoiceSample sample;
+  sample.sustain = std::move(sustain->samples);
+  sample.sampleRate = sustain->sampleRate;
+  sample.rootMidi = static_cast<int>(*rootNote->number());
+  sample.loopStart = static_cast<std::size_t>(std::max(0.0, *loopStart->number()));
+  sample.loopEnd = static_cast<std::size_t>(std::max(0.0, *loopEnd->number()));
+  if (const Json* gain = json.get("gain_db"); gain && gain->number())
+    sample.gainDb = *gain->number();
+  if (sample.rootMidi < 0 || sample.rootMidi > 127 || sample.loopStart >= sample.loopEnd ||
+      sample.loopEnd > sample.sustain.size()) {
+    error = "Invalid root note or loop bounds for voice zone: " + label;
+    return std::nullopt;
+  }
+
+  if (const Json* attackName = json.get("attack"); attackName && attackName->string()) {
+    std::filesystem::path attackPath;
+    if (!safeAssetPath(bundlePath, *attackName->string(), attackPath)) {
+      error = "Unsafe or missing attack path for voice zone: " + label;
+      return std::nullopt;
     }
-    if (candidate <= sample.pitchMarks.back() || candidate + margin >= sample.loopEnd ||
-        std::abs(static_cast<double>(candidate) - expected) > expectedPeriod * 0.38)
-      break;
-    sample.pitchMarks.push_back(candidate);
+    auto attack = loadWav(attackPath, error);
+    if (!attack || attack->sampleRate != sample.sampleRate) {
+      if (error.empty()) error = "Attack and sustain sample rates must match";
+      return std::nullopt;
+    }
+    sample.attack = std::move(attack->samples);
   }
-  if (sample.pitchMarks.size() < 4)
-    sample.pitchMarks.clear();
+  return sample;
 }
 
 } // namespace
 
 const VoiceSample* VoicePack::sample(Token token) const {
   const auto index = static_cast<std::size_t>(token);
-  return index < tokens.size() && tokens[index] ? &*tokens[index] : nullptr;
+  return index < tokens.size() && tokens[index] && !tokens[index]->zones.empty()
+    ? &tokens[index]->zones.front() : nullptr;
+}
+
+const VoiceSample* VoicePack::sample(Token token, double frequencyHz) const {
+  const auto index = static_cast<std::size_t>(token);
+  if (index >= tokens.size() || !tokens[index] || tokens[index]->zones.empty())
+    return nullptr;
+  const double targetMidi = 69.0 + 12.0 * std::log2(std::max(1.0, frequencyHz) / 440.0);
+  const auto closest = std::min_element(tokens[index]->zones.begin(), tokens[index]->zones.end(),
+    [&](const VoiceSample& first, const VoiceSample& second) {
+      return std::abs(first.rootMidi - targetMidi) < std::abs(second.rootMidi - targetMidi);
+    });
+  return &*closest;
 }
 
 VoicePackLoader::Result VoicePackLoader::load(const std::filesystem::path& bundlePath) {
@@ -451,52 +479,39 @@ VoicePackLoader::Result VoicePackLoader::load(const std::filesystem::path& bundl
       result.error = "Unknown token or invalid token object: " + tokenNameText;
       return result;
     }
-    const std::string* sustainName = requiredString(tokenJson, "sustain", result.error);
-    const Json* rootNote = tokenJson.get("root_note");
-    const Json* loopStart = tokenJson.get("loop_start");
-    const Json* loopEnd = tokenJson.get("loop_end");
-    if (!sustainName || !rootNote || !rootNote->number() || !loopStart || !loopStart->number() || !loopEnd || !loopEnd->number()) {
-      result.error = "Token requires sustain, root_note, loop_start, and loop_end: " + tokenNameText;
-      return result;
-    }
-
-    std::filesystem::path sustainPath;
-    if (!safeAssetPath(bundlePath, *sustainName, sustainPath)) {
-      result.error = "Unsafe or missing sustain path for token: " + tokenNameText;
-      return result;
-    }
-    auto sustain = loadWav(sustainPath, result.error);
-    if (!sustain)
-      return result;
-
-    VoiceSample sample;
-    sample.sustain = std::move(sustain->samples);
-    sample.sampleRate = sustain->sampleRate;
-    sample.rootMidi = static_cast<int>(*rootNote->number());
-    sample.loopStart = static_cast<std::size_t>(std::max(0.0, *loopStart->number()));
-    sample.loopEnd = static_cast<std::size_t>(std::max(0.0, *loopEnd->number()));
-    if (const Json* gain = tokenJson.get("gain_db"); gain && gain->number())
-      sample.gainDb = *gain->number();
-    if (sample.rootMidi < 0 || sample.rootMidi > 127 || sample.loopStart >= sample.loopEnd || sample.loopEnd > sample.sustain.size()) {
-      result.error = "Invalid root note or loop bounds for token: " + tokenNameText;
-      return result;
-    }
-
-    if (const Json* attackName = tokenJson.get("attack"); attackName && attackName->string()) {
-      std::filesystem::path attackPath;
-      if (!safeAssetPath(bundlePath, *attackName->string(), attackPath)) {
-        result.error = "Unsafe or missing attack path for token: " + tokenNameText;
+    VoiceToken voiceToken;
+    if (const Json* zones = tokenJson.get("zones"); zones) {
+      if (!zones->array() || zones->array()->empty() || zones->array()->size() > 16) {
+        result.error = "zones must contain 1 to 16 voice-zone objects: " + tokenNameText;
         return result;
       }
-      auto attack = loadWav(attackPath, result.error);
-      if (!attack || attack->sampleRate != sample.sampleRate) {
-        if (result.error.empty()) result.error = "Attack and sustain sample rates must match";
-        return result;
+      std::array<bool, 128> roots{};
+      for (std::size_t zoneIndex = 0; zoneIndex < zones->array()->size(); ++zoneIndex) {
+        const Json& zoneJson = (*zones->array())[zoneIndex];
+        if (!zoneJson.object()) {
+          result.error = "Invalid voice-zone object: " + tokenNameText;
+          return result;
+        }
+        auto sample = loadVoiceSample(zoneJson, bundlePath,
+          tokenNameText + " zone " + std::to_string(zoneIndex), result.error);
+        if (!sample)
+          return result;
+        if (roots[static_cast<std::size_t>(sample->rootMidi)]) {
+          result.error = "Duplicate root note in voice zones: " + tokenNameText;
+          return result;
+        }
+        roots[static_cast<std::size_t>(sample->rootMidi)] = true;
+        voiceToken.zones.push_back(std::move(*sample));
       }
-      sample.attack = std::move(attack->samples);
+    } else {
+      auto sample = loadVoiceSample(tokenJson, bundlePath, tokenNameText, result.error);
+      if (!sample)
+        return result;
+      voiceToken.zones.push_back(std::move(*sample));
     }
-    preparePitchMarks(sample);
-    pack.tokens[static_cast<std::size_t>(token)] = std::move(sample);
+    std::sort(voiceToken.zones.begin(), voiceToken.zones.end(),
+              [](const VoiceSample& first, const VoiceSample& second) { return first.rootMidi < second.rootMidi; });
+    pack.tokens[static_cast<std::size_t>(token)] = std::move(voiceToken);
   }
 
   const Json* groups = json->get("groups");

@@ -52,7 +52,7 @@ struct EngineParameters {
   VoiceMode voiceMode = VoiceMode::Ahh;
   PitchMode pitchMode = PitchMode::Bend;
   double sensitivity = 0.55;
-  double gateDb = -45.0;
+  double gateDb = -38.0;
   double glideMs = 20.0;
   double formantSemitones = 0.0;
   double brightness = 0.65;

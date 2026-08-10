@@ -81,8 +81,8 @@ private:
   syllabender::SyllabenderEngine mEngine;
   WDL_String mPhraseText{"la nya ah"};
   WDL_String mSelectedPackID{"io.github.anikislam7.syllabender.brightsinger"};
-  WDL_String mSelectedPackVersion{"1.0.0"};
-  WDL_String mPackStatus{"Bright Singer · 1.0.0"};
+  WDL_String mSelectedPackVersion{"1.1.0"};
+  WDL_String mPackStatus{"Bright Singer · 1.1.0"};
   WDL_String mPhraseStatus{"3 ready · supports all 13 tokens"};
   WDL_String mSupportedTokens{"supports all 13 tokens"};
   std::uint32_t mRandomSeed = 0x51A6B3D2u;

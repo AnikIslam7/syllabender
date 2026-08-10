@@ -38,11 +38,19 @@ if(SYLLABENDER_BUILD_TOOLS)
   add_executable(syllabender_benchmark tools/SyllabenderBenchmark.cpp)
   target_link_libraries(syllabender_benchmark PRIVATE syllabender_core)
   target_compile_definitions(syllabender_benchmark PRIVATE SYLLABENDER_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+  add_executable(syllabender_voice_zone_tool tools/VoiceZoneRenderer.cpp)
+  target_include_directories(syllabender_voice_zone_tool PRIVATE
+    third_party/signalsmith-stretch
+    third_party/signalsmith-linear/include
+  )
+  target_compile_options(syllabender_voice_zone_tool PRIVATE
+    $<$<CXX_COMPILER_ID:AppleClang,Clang,GNU>:-Wall;-Wextra;-Wpedantic>
+  )
   if(SYLLABENDER_BUILD_TESTS AND EXISTS "${CMAKE_SOURCE_DIR}/examples/PaperRobot.syllabenderpack/samples/ah.wav")
     add_test(NAME syllabender_example_pack
       COMMAND syllabender_pack_tool validate "${CMAKE_SOURCE_DIR}/examples/PaperRobot.syllabenderpack")
   endif()
-  if(SYLLABENDER_BUILD_TESTS AND EXISTS "${CMAKE_SOURCE_DIR}/examples/BrightSinger.syllabenderpack/samples/ah-sustain.wav")
+  if(SYLLABENDER_BUILD_TESTS AND EXISTS "${CMAKE_SOURCE_DIR}/examples/BrightSinger.syllabenderpack/manifest.json")
     add_test(NAME syllabender_bright_singer_pack
       COMMAND syllabender_pack_tool validate "${CMAKE_SOURCE_DIR}/examples/BrightSinger.syllabenderpack")
   endif()

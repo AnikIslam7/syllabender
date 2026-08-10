@@ -22,7 +22,7 @@ public:
 private:
   static constexpr double kAnalysisRate = 12000.0;
   static constexpr std::size_t kWindowSize = 512;
-  static constexpr std::size_t kHopSize = 32;
+  static constexpr std::size_t kHopSize = 24;
   static constexpr std::size_t kMaxTau = 160;
 
   Result analyse();
@@ -41,4 +41,3 @@ private:
 };
 
 } // namespace syllabender
-

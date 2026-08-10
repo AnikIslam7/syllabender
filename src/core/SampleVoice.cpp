@@ -17,11 +17,8 @@ void SampleVoice::reset() {
   mPosition = 0.0;
   mEnvelope = 0.0;
   mVelocity = 1.0;
-  mToneState = 0.0;
   mPlayingAttack = false;
-  mSustainStarted = false;
   mGate = false;
-  resetSustain();
 }
 
 void SampleVoice::setPack(const VoicePack* pack) {
@@ -34,14 +31,13 @@ bool SampleVoice::hasToken(Token token) const { return mPack && mPack->sample(to
 void SampleVoice::noteOn(Token token, double frequencyHz, double velocity) {
   if (!mPack)
     return;
-  mSample = mPack->sample(token);
+  mSample = mPack->sample(token, frequencyHz);
   if (!mSample)
     return;
   mFrequency = mTargetFrequency = std::clamp(frequencyHz, kMinPitchHz, kMaxPitchHz);
   mPosition = 0.0;
   mVelocity = std::clamp(velocity * 5.0, 0.2, 1.0);
   mPlayingAttack = !mSample->attack.empty();
-  resetSustain();
   mGate = true;
 }
 
@@ -67,97 +63,6 @@ double SampleVoice::readCubic(const std::vector<float>& samples, double position
   return ((a0 * fraction + a1) * fraction + a2) * fraction + y1;
 }
 
-double SampleVoice::readWrappedLinear(const VoiceSample& sample, double position) {
-  const double start = static_cast<double>(sample.loopStart);
-  const double length = static_cast<double>(sample.loopEnd - sample.loopStart);
-  if (length <= 1.0)
-    return 0.0;
-  while (position < start)
-    position += length;
-  while (position >= static_cast<double>(sample.loopEnd))
-    position -= length;
-  const auto index = static_cast<std::size_t>(std::floor(position));
-  const auto next = index + 1 < sample.loopEnd ? index + 1 : sample.loopStart;
-  const double fraction = position - std::floor(position);
-  return sample.sustain[index] * (1.0 - fraction) + sample.sustain[next] * fraction;
-}
-
-void SampleVoice::resetSustain() {
-  for (auto& grain : mGrains)
-    grain = {};
-  mSamplesToNextGrain = 0.0;
-  mPitchMarkIndex = 0;
-  mFallbackSourceCenter = mSample ? static_cast<double>(mSample->loopStart) : 0.0;
-  mSustainStarted = false;
-}
-
-void SampleVoice::startGrain() {
-  if (!mSample)
-    return;
-  auto available = std::find_if(mGrains.begin(), mGrains.end(), [](const Grain& grain) { return !grain.active; });
-  if (available == mGrains.end())
-    return;
-
-  const double rootHz = 440.0 * std::pow(2.0, (mSample->rootMidi - 69.0) / 12.0);
-  const double sourcePeriod = static_cast<double>(mSample->sampleRate) / rootHz;
-  double center = mFallbackSourceCenter;
-  if (!mSample->pitchMarks.empty()) {
-    center = static_cast<double>(mSample->pitchMarks[mPitchMarkIndex]);
-    mPitchMarkIndex = (mPitchMarkIndex + 1) % mSample->pitchMarks.size();
-  } else {
-    mFallbackSourceCenter += sourcePeriod;
-    const double loopEnd = static_cast<double>(mSample->loopEnd);
-    if (mFallbackSourceCenter >= loopEnd)
-      mFallbackSourceCenter = static_cast<double>(mSample->loopStart) +
-        std::fmod(mFallbackSourceCenter - static_cast<double>(mSample->loopStart),
-                  static_cast<double>(mSample->loopEnd - mSample->loopStart));
-  }
-
-  // 2.5 source periods preserve the vocal tract shape and still overlap at E2.
-  const double durationSeconds = 2.5 / rootHz;
-  available->sourceCenter = center;
-  available->age = 0;
-  available->duration = std::max(16, static_cast<int>(std::ceil(durationSeconds * mOutputRate)));
-  const double delta = 2.0 * 3.14159265358979323846 / std::max(1, available->duration - 1);
-  available->windowCos = 1.0;
-  available->windowSin = 0.0;
-  available->deltaCos = std::cos(delta);
-  available->deltaSin = std::sin(delta);
-  available->active = true;
-}
-
-double SampleVoice::processSustain() {
-  if (!mSample)
-    return 0.0;
-  if (!mSustainStarted) {
-    mSustainStarted = true;
-    mSamplesToNextGrain = 0.0;
-  }
-  if (mSamplesToNextGrain <= 0.0) {
-    startGrain();
-    mSamplesToNextGrain += mOutputRate / std::max(kMinPitchHz, mFrequency);
-  }
-  mSamplesToNextGrain -= 1.0;
-
-  double sum = 0.0;
-  double weight = 0.0;
-  const double sourcePerOutput = static_cast<double>(mSample->sampleRate) / mOutputRate;
-  for (auto& grain : mGrains) {
-    if (!grain.active)
-      continue;
-    const double window = 0.5 - 0.5 * grain.windowCos;
-    const double offset = (static_cast<double>(grain.age) - 0.5 * (grain.duration - 1)) * sourcePerOutput;
-    sum += readWrappedLinear(*mSample, grain.sourceCenter + offset) * window;
-    weight += window;
-    const double nextCos = grain.windowCos * grain.deltaCos - grain.windowSin * grain.deltaSin;
-    grain.windowSin = grain.windowSin * grain.deltaCos + grain.windowCos * grain.deltaSin;
-    grain.windowCos = nextCos;
-    if (++grain.age >= grain.duration)
-      grain.active = false;
-  }
-  return weight > 1.0e-5 ? sum / weight : 0.0;
-}
-
 double SampleVoice::process(const EngineParameters& parameters) {
   if (!mSample)
     return 0.0;
@@ -171,37 +76,41 @@ double SampleVoice::process(const EngineParameters& parameters) {
   const double glide = std::max(0.0001, parameters.glideMs * 0.001);
   mFrequency += (mTargetFrequency - mFrequency) * (1.0 - std::exp(-1.0 / (glide * mOutputRate)));
   const double targetMidi = 69.0 + 12.0 * std::log2(mFrequency / 440.0);
-  const double attackRatio = std::pow(2.0, (targetMidi - mSample->rootMidi) / 12.0)
+  const double ratio = std::pow(2.0, (targetMidi - mSample->rootMidi) / 12.0)
     * static_cast<double>(mSample->sampleRate) / mOutputRate;
 
   double value = 0.0;
   if (mPlayingAttack) {
     value = readCubic(mSample->attack, mPosition);
-    const double crossfadeLength = std::min(mSample->sampleRate * 0.045,
+    const double crossfadeLength = std::min(mSample->sampleRate * 0.030,
                                             static_cast<double>(mSample->attack.size()) * 0.25);
     const double crossfadeStart = static_cast<double>(mSample->attack.size()) - crossfadeLength;
     if (crossfadeLength > 1.0 && mPosition >= crossfadeStart) {
       const double sustainPosition = mPosition - crossfadeStart;
       const double mix = std::clamp(sustainPosition / crossfadeLength, 0.0, 1.0);
-      value = value * (1.0 - mix) + processSustain() * mix;
+      value = value * (1.0 - mix) + readCubic(mSample->sustain, sustainPosition) * mix;
     }
-    mPosition += attackRatio;
+    mPosition += ratio;
     if (mPosition >= mSample->attack.size()) {
       mPlayingAttack = false;
-      mPosition = 0.0;
+      mPosition = std::max(0.0, mPosition - crossfadeStart);
     }
   } else {
-    value = processSustain();
+    value = readCubic(mSample->sustain, mPosition);
+    const double loopStart = static_cast<double>(mSample->loopStart);
+    const double loopEnd = static_cast<double>(mSample->loopEnd);
+    const double loopLength = loopEnd - loopStart;
+    const double crossfadeLength = std::min(mSample->sampleRate * 0.030, loopLength * 0.25);
+    if (crossfadeLength > 1.0 && mPosition >= loopEnd - crossfadeLength) {
+      const double mix = std::clamp((mPosition - (loopEnd - crossfadeLength)) / crossfadeLength, 0.0, 1.0);
+      const double wrappedPosition = loopStart + (mPosition - (loopEnd - crossfadeLength));
+      value = value * (1.0 - mix) + readCubic(mSample->sustain, wrappedPosition) * mix;
+    }
+    mPosition += ratio;
+    if (mPosition >= loopEnd)
+      mPosition = loopStart + std::fmod(mPosition - loopStart, std::max(1.0, loopLength));
   }
-
-  // A gentle, level-independent polish keeps the recorded voice round without
-  // smearing consonants or adding audio-thread state outside this instance.
-  const double brightness = std::clamp(parameters.brightness, 0.0, 1.0);
-  const double cutoff = 6500.0 + brightness * 6500.0;
-  const double toneCoefficient = 1.0 - std::exp(-2.0 * 3.14159265358979323846 * cutoff / mOutputRate);
-  mToneState += (value - mToneState) * toneCoefficient;
-  const double polished = std::tanh(mToneState * 1.08) / std::tanh(1.08);
-  return polished * dbToGain(mSample->gainDb) * mEnvelope * mVelocity;
+  return value * dbToGain(mSample->gainDb) * mEnvelope * mVelocity;
 }
 
 } // namespace syllabender

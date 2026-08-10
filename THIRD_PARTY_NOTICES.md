@@ -17,3 +17,7 @@ Exact upstream URLs, revisions, and the prebuilt archive checksum are recorded i
 ## Roboto Regular
 
 The interface embeds Roboto Regular, Copyright 2011 Google Inc., licensed under the Apache License 2.0. The complete license is included at `resources/fonts/LICENSE.txt`.
+
+## Signalsmith Stretch and Signalsmith Linear
+
+The offline Bright Singer preparation tool uses Signalsmith Stretch and Signalsmith Linear, Copyright Signalsmith Audio Ltd., under the MIT License. Exact revisions are recorded in `dependencies.lock`; complete notices are retained in `third_party/signalsmith-stretch/LICENSE.txt` and `third_party/signalsmith-linear/LICENSE.txt`. These tools are not linked into the real-time plug-in binary.

@@ -25,6 +25,8 @@ void SyllabenderEngine::reset() {
   mConfidence = 0.0;
   mDropoutSamples = 0;
   mPendingOnsetSamples = 0;
+  mConfirmedPitchFrames = 0;
+  mCandidatePitchHz = 0.0;
   mPendingOnset = false;
   mVoiceActive = false;
   mSnapshotVoiceFrequency.store(0.0, std::memory_order_relaxed);
@@ -71,6 +73,8 @@ void SyllabenderEngine::process(const double* const* inputs, double* const* outp
     if (onset) {
       mPendingOnset = true;
       mPendingOnsetSamples = 0;
+      mConfirmedPitchFrames = 0;
+      mCandidatePitchHz = 0.0;
     } else if (mPendingOnset && ++mPendingOnsetSamples > static_cast<int>(0.120 * mSampleRate)) {
       mPendingOnset = false;
     }
@@ -82,10 +86,26 @@ void SyllabenderEngine::process(const double* const* inputs, double* const* outp
     }
 
     const double requiredConfidence = 0.62 + (1.0 - std::clamp(parameters.sensitivity, 0.0, 1.0)) * 0.16;
-    const bool pitchValid = mLastPitchHz >= kMinPitchHz && mLastPitchHz <= kMaxPitchHz && mConfidence >= requiredConfidence;
+    const bool pitchValid = mOnset.active() && mLastPitchHz >= kMinPitchHz && mLastPitchHz <= kMaxPitchHz &&
+                            mConfidence >= requiredConfidence;
+    if (mPendingOnset && pitch.updated) {
+      const bool onsetPitchValid = pitchValid && mConfidence >= std::max(0.78, requiredConfidence);
+      const double separationCents = onsetPitchValid && mCandidatePitchHz > 0.0
+        ? std::abs(1200.0 * std::log2(mLastPitchHz / mCandidatePitchHz)) : 0.0;
+      if (!onsetPitchValid) {
+        mConfirmedPitchFrames = 0;
+        mCandidatePitchHz = 0.0;
+      } else if (mCandidatePitchHz <= 0.0 || separationCents > 70.0) {
+        mCandidatePitchHz = mLastPitchHz;
+        mConfirmedPitchFrames = 1;
+      } else {
+        mCandidatePitchHz += (mLastPitchHz - mCandidatePitchHz) * 0.35;
+        mConfirmedPitchFrames = std::min(mConfirmedPitchFrames + 1, 2);
+      }
+    }
     const double trackedPitch = parameters.pitchMode == PitchMode::Snap ? snapFrequency(mLastPitchHz) : mLastPitchHz;
 
-    if (mPendingOnset && pitchValid) {
+    if (mPendingOnset && pitchValid && mConfirmedPitchFrames >= 2) {
       const Token token = mSequencer.trigger(parameters.voiceMode);
       mUsingSampleVoice = mSampleVoice.hasToken(token);
       if (mUsingSampleVoice)
@@ -95,6 +115,8 @@ void SyllabenderEngine::process(const double* const* inputs, double* const* outp
       mSnapshotToken.store(static_cast<int>(token), std::memory_order_relaxed);
       mSnapshotVoiceFrequency.store(trackedPitch, std::memory_order_relaxed);
       mPendingOnset = false;
+      mConfirmedPitchFrames = 0;
+      mCandidatePitchHz = 0.0;
       mDropoutSamples = 0;
       mVoiceActive = true;
     } else if (mVoiceActive) {

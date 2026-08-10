@@ -108,7 +108,7 @@ SyllabenderPlugin::SyllabenderPlugin(const InstanceInfo& info)
   GetParam(kParamVoiceMode)->InitEnum("Voice Mode", 0, {"Ahh", "Lah", "Nya", "Scat", "Random", "Phrase"});
   GetParam(kParamPitchMode)->InitEnum("Pitch Mode", 0, {"Bend", "Snap"});
   GetParam(kParamSensitivity)->InitDouble("Tracking Sensitivity", 55.0, 0.0, 100.0, 0.1, "%");
-  GetParam(kParamGate)->InitDouble("Input Gate", -45.0, -90.0, -18.0, 0.1, "dB");
+  GetParam(kParamGate)->InitDouble("Input Gate", -38.0, -90.0, -18.0, 0.1, "dB");
   GetParam(kParamGlide)->InitDouble("Glide", 20.0, 0.0, 150.0, 0.1, "ms");
   GetParam(kParamFormant)->InitDouble("Formant Shift", 0.0, -12.0, 12.0, 0.01, "st");
   GetParam(kParamBrightness)->InitDouble("Brightness", 65.0, 0.0, 100.0, 0.1, "%");
@@ -127,12 +127,12 @@ SyllabenderPlugin::SyllabenderPlugin(const InstanceInfo& info)
     mPackStatus.Set("Bright Singer unavailable — using Retro Robot");
   }
 
-  MakePreset("Soft Ahh", 0, 0, 55., -45., 25., 0., 55., 10., 14., 300., 0., -5., 0., 1);
-  MakePreset("Bright Lah", 1, 0, 60., -45., 15., 2., 78., 12., 7., 260., 0., -3., 0., 1);
-  MakePreset("Nya Lead", 2, 1, 68., -48., 8., 4., 82., 8., 4., 220., 0., -2., 0., 1);
-  MakePreset("Scat Bot", 3, 0, 62., -46., 18., 1., 70., 18., 6., 240., 0., -3., 0., 1);
-  MakePreset("Random Friend", 4, 1, 65., -47., 5., 3., 75., 20., 5., 220., 0., -4., 0., 1);
-  MakePreset("Phrase Singer", 5, 0, 60., -46., 20., 0., 65., 15., 8., 280., 0., -3., 0., 1);
+  MakePreset("Soft Ahh", 0, 0, 55., -38., 25., 0., 55., 10., 14., 300., 0., -5., 0., 1);
+  MakePreset("Bright Lah", 1, 0, 60., -38., 15., 2., 78., 12., 7., 260., 0., -3., 0., 1);
+  MakePreset("Nya Lead", 2, 1, 68., -36., 8., 4., 82., 8., 4., 220., 0., -2., 0., 1);
+  MakePreset("Scat Bot", 3, 0, 62., -38., 18., 1., 70., 18., 6., 240., 0., -3., 0., 1);
+  MakePreset("Random Friend", 4, 1, 65., -36., 5., 3., 75., 20., 5., 220., 0., -4., 0., 1);
+  MakePreset("Phrase Singer", 5, 0, 60., -38., 20., 0., 65., 15., 8., 280., 0., -3., 0., 1);
 
 #if IPLUG_EDITOR
   mMakeGraphicsFunc = [&]() {
