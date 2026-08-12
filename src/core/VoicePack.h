@@ -13,6 +13,7 @@ namespace syllabender {
 struct VoiceSample {
   std::vector<float> attack;
   std::vector<float> sustain;
+  std::size_t attackStart = 0;
   int sampleRate = 0;
   int rootMidi = 60;
   std::size_t loopStart = 0;

@@ -29,7 +29,8 @@ public:
 
 private:
   static double snapFrequency(double frequencyHz);
-  double stabilizeActivePitch(double frequencyHz);
+  double stabilizeActivePitch(double frequencyHz, bool recentPickedOnset);
+  void triggerVoice(double trackedPitch, double velocity, const EngineParameters& parameters);
 
   double mSampleRate = 48000.0;
   OnsetDetector mOnset;
@@ -48,6 +49,7 @@ private:
   double mAcceptedPitchHz = 0.0;
   double mJumpCandidatePitchHz = 0.0;
   int mJumpCandidateFrames = 0;
+  int mSamplesSincePickedOnset = -1;
   bool mPendingOnset = false;
   bool mVoiceActive = false;
 

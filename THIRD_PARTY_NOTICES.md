@@ -21,3 +21,7 @@ The interface embeds Roboto Regular, Copyright 2011 Google Inc., licensed under 
 ## Signalsmith Stretch and Signalsmith Linear
 
 The offline Bright Singer preparation tool uses Signalsmith Stretch and Signalsmith Linear, Copyright Signalsmith Audio Ltd., under the MIT License. Exact revisions are recorded in `dependencies.lock`; complete notices are retained in `third_party/signalsmith-stretch/LICENSE.txt` and `third_party/signalsmith-linear/LICENSE.txt`. These tools are not linked into the real-time plug-in binary.
+
+## PyWORLD and WORLD
+
+The optional offline vocal-resynthesis script uses PyWORLD 0.3.5, Copyright 2016 PyWORLD contributors, under the MIT License, and the bundled WORLD vocoder by M. Morise under its permissive three-clause license. Versions are pinned in `tools/requirements-voice.txt`. These Python dependencies are installed separately by voice-pack authors and are not linked into or distributed with the real-time plug-in binaries.

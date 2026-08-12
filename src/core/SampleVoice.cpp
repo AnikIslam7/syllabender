@@ -14,11 +14,19 @@ void SampleVoice::reset() {
   mLower = {};
   mUpper = {};
   mUpperMix = 0.0;
+  mFadingLower = {};
+  mFadingUpper = {};
+  mFadingUpperMix = 0.0;
+  mFadingFrequency = 220.0;
+  mFadingVelocity = 1.0;
+  mCrossfadeSamplesRemaining = 0;
+  mCrossfadeSamplesTotal = 0;
   mFrequency = 220.0;
   mTargetFrequency = 220.0;
   mEnvelope = 0.0;
   mVelocity = 1.0;
   mGate = false;
+  mToken = Token::Ah;
 }
 
 void SampleVoice::setPack(const VoicePack* pack) {
@@ -28,24 +36,113 @@ void SampleVoice::setPack(const VoicePack* pack) {
 
 bool SampleVoice::hasToken(Token token) const { return mPack && mPack->sample(token); }
 
+double SampleVoice::maximumAttackSeconds(Token token) {
+  switch (token) {
+    case Token::Ah:
+    case Token::Eh:
+    case Token::Ee:
+    case Token::Oh:
+    case Token::Oo:
+      return 0.012;
+    case Token::Pa:
+      return 0.040;
+    case Token::Nya:
+    case Token::Ya:
+      return 0.065;
+    case Token::La:
+    case Token::Li:
+    case Token::Loo:
+    case Token::Na:
+    case Token::Ma:
+      return 0.050;
+    case Token::Invalid:
+      return 0.012;
+  }
+  return 0.050;
+}
+
+void SampleVoice::beginVoiceTransition() {
+  if (mLower.sample && mEnvelope > 1.0e-5) {
+    mFadingLower = mLower;
+    mFadingUpper = mUpper;
+    mFadingUpperMix = mUpperMix;
+    mFadingFrequency = mFrequency;
+    mFadingVelocity = mVelocity;
+    mCrossfadeSamplesTotal = std::max(1, static_cast<int>(std::round(0.008 * mOutputRate)));
+    mCrossfadeSamplesRemaining = mCrossfadeSamplesTotal;
+  } else {
+    mFadingLower = {};
+    mFadingUpper = {};
+    mCrossfadeSamplesRemaining = 0;
+    mCrossfadeSamplesTotal = 0;
+  }
+}
+
 void SampleVoice::noteOn(Token token, double frequencyHz, double velocity) {
   if (!mPack)
     return;
   const auto blend = mPack->zoneBlend(token, frequencyHz);
   if (!blend.lower)
     return;
-  mLower = {blend.lower, 0.0, !blend.lower->attack.empty()};
-  mUpper = {blend.upper, 0.0, blend.upper && !blend.upper->attack.empty()};
+
+  beginVoiceTransition();
+
+  const double maximumAttackFrames = maximumAttackSeconds(token) * blend.lower->sampleRate;
+  const double lowerStart = static_cast<double>(blend.lower->attackStart);
+  const double lowerEnd = std::min(static_cast<double>(blend.lower->attack.size()),
+                                   lowerStart + maximumAttackFrames);
+  mLower = {blend.lower, lowerStart, lowerEnd, lowerEnd > lowerStart + 1.0};
+  if (blend.upper) {
+    const double upperStart = static_cast<double>(blend.upper->attackStart);
+    const double upperEnd = std::min(static_cast<double>(blend.upper->attack.size()),
+                                     upperStart + maximumAttackSeconds(token) * blend.upper->sampleRate);
+    mUpper = {blend.upper, upperStart, upperEnd, upperEnd > upperStart + 1.0};
+  } else {
+    mUpper = {};
+  }
   mUpperMix = blend.upper ? blend.upperMix : 0.0;
   mFrequency = mTargetFrequency = std::clamp(frequencyHz, kMinPitchHz, kMaxPitchHz);
   mVelocity = std::clamp(velocity * 5.0, 0.2, 1.0);
   mGate = true;
+  mToken = token;
 }
 
 void SampleVoice::noteOff() { mGate = false; }
 
-void SampleVoice::setTargetFrequency(double frequencyHz) {
-  mTargetFrequency = std::clamp(frequencyHz, kMinPitchHz, kMaxPitchHz);
+void SampleVoice::setTargetFrequency(double frequencyHz, bool immediate) {
+  const double nextFrequency = std::clamp(frequencyHz, kMinPitchHz, kMaxPitchHz);
+  if (!mPack || !mLower.sample) {
+    mTargetFrequency = nextFrequency;
+    if (immediate)
+      mFrequency = mTargetFrequency;
+    return;
+  }
+  const auto blend = mPack->zoneBlend(mToken, nextFrequency);
+  if (!blend.lower)
+    return;
+  if (blend.lower == mLower.sample && blend.upper == mUpper.sample) {
+    mTargetFrequency = nextFrequency;
+    if (immediate)
+      mFrequency = mTargetFrequency;
+    mUpperMix = blend.upper ? blend.upperMix : 0.0;
+    return;
+  }
+
+  // Slides and picked jumps may cross a multisample boundary after note-on.
+  // Move to the correct clean sustain zone without replaying another attack.
+  beginVoiceTransition();
+  mTargetFrequency = nextFrequency;
+  if (immediate)
+    mFrequency = mTargetFrequency;
+  mLower = {blend.lower, static_cast<double>(blend.lower->loopStart),
+            static_cast<double>(blend.lower->loopStart), false};
+  if (blend.upper) {
+    mUpper = {blend.upper, static_cast<double>(blend.upper->loopStart),
+              static_cast<double>(blend.upper->loopStart), false};
+  } else {
+    mUpper = {};
+  }
+  mUpperMix = blend.upper ? blend.upperMix : 0.0;
 }
 
 double SampleVoice::readCubic(const std::vector<float>& samples, double position) {
@@ -74,16 +171,17 @@ double SampleVoice::processPlayback(PlaybackState& state, double targetMidi) {
   double value = 0.0;
   if (state.playingAttack) {
     value = readCubic(sample.attack, state.position);
-    const double crossfadeLength = std::min(sample.sampleRate * 0.030,
-                                            static_cast<double>(sample.attack.size()) * 0.25);
-    const double crossfadeStart = static_cast<double>(sample.attack.size()) - crossfadeLength;
+    const double attackEnd = std::min(state.attackEnd, static_cast<double>(sample.attack.size()));
+    const double attackLength = std::max(0.0, attackEnd - static_cast<double>(sample.attackStart));
+    const double crossfadeLength = std::min(sample.sampleRate * 0.008, attackLength * 0.45);
+    const double crossfadeStart = attackEnd - crossfadeLength;
     if (crossfadeLength > 1.0 && state.position >= crossfadeStart) {
       const double sustainPosition = state.position - crossfadeStart;
       const double mix = std::clamp(sustainPosition / crossfadeLength, 0.0, 1.0);
       value = value * (1.0 - mix) + readCubic(sample.sustain, sustainPosition) * mix;
     }
     state.position += ratio;
-    if (state.position >= sample.attack.size()) {
+    if (state.position >= attackEnd) {
       state.playingAttack = false;
       state.position = std::max(0.0, state.position - crossfadeStart);
     }
@@ -123,7 +221,25 @@ double SampleVoice::process(const EngineParameters& parameters) {
   const double targetMidi = 69.0 + 12.0 * std::log2(mFrequency / 440.0);
   const double lower = processPlayback(mLower, targetMidi);
   const double upper = processPlayback(mUpper, targetMidi);
-  return (lower * (1.0 - mUpperMix) + upper * mUpperMix) * mEnvelope * mVelocity;
+  double voice = (lower * (1.0 - mUpperMix) + upper * mUpperMix) * mVelocity;
+
+  if (mCrossfadeSamplesRemaining > 0 && mFadingLower.sample) {
+    const double fadingMidi = 69.0 + 12.0 * std::log2(mFadingFrequency / 440.0);
+    const double fadingLower = processPlayback(mFadingLower, fadingMidi);
+    const double fadingUpper = processPlayback(mFadingUpper, fadingMidi);
+    const double fadingVoice = (fadingLower * (1.0 - mFadingUpperMix) +
+                                fadingUpper * mFadingUpperMix) * mFadingVelocity;
+    const double progress = 1.0 - static_cast<double>(mCrossfadeSamplesRemaining) /
+      static_cast<double>(std::max(1, mCrossfadeSamplesTotal));
+    constexpr double kHalfPi = 1.57079632679489661923;
+    voice = fadingVoice * std::cos(progress * kHalfPi) + voice * std::sin(progress * kHalfPi);
+    if (--mCrossfadeSamplesRemaining == 0) {
+      mFadingLower = {};
+      mFadingUpper = {};
+    }
+  }
+
+  return voice * mEnvelope;
 }
 
 } // namespace syllabender

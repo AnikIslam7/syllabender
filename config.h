@@ -51,3 +51,6 @@
 #define APP_DEFAULT_BLOCK_SIZE 64
 
 #define ROBOTO_FN "Roboto-Regular.ttf"
+#define ROBOTO_BOLD_FN "Roboto-Bold.ttf"
+#define BACKGROUND_FN "syllabender-background.png"
+#define BACKGROUND_DARK_FN "syllabender-background-dark.png"

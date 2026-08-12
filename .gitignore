@@ -20,6 +20,8 @@ third_party/signalsmith-stretch/*
 !third_party/signalsmith-stretch/LICENSE.txt
 !third_party/signalsmith-stretch/signalsmith-stretch.h
 voice_sources/
+__pycache__/
+*.py[cod]
 compile_commands.json
 *.user
 *.xcuserstate

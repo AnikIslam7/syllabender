@@ -402,6 +402,60 @@ void testEngineSustainAndRelease() {
   check(settledPeak < 1.0e-3, "80 ms voice release reaches silence instead of ringing for a second");
 }
 
+void testRapidConnectedRepicks() {
+  constexpr double sampleRate = 48000.0;
+  constexpr int noteFrames = 2880; // 60 ms per picked note.
+  syllabender::SyllabenderEngine engine;
+  engine.prepare(sampleRate, 64);
+  engine.setPhrase("la nya ah eh");
+  syllabender::EngineParameters parameters;
+  parameters.voiceMode = syllabender::VoiceMode::Phrase;
+  parameters.gateDb = -38.0;
+  parameters.sensitivity = 0.55;
+  parameters.attackMs = 0.0;
+
+  double phase = 0.0;
+  const std::array<double, 4> frequencies = {196.0, 196.0, 220.0, 246.941651};
+  const std::array<syllabender::Token, 4> tokens = {
+    syllabender::Token::La, syllabender::Token::Nya,
+    syllabender::Token::Ah, syllabender::Token::Eh
+  };
+  for (std::size_t note = 0; note < frequencies.size(); ++note) {
+    std::vector<double> input(noteFrames), output(noteFrames);
+    for (int index = 0; index < noteFrames; ++index) {
+      phase += 2.0 * 3.14159265358979323846 * frequencies[note] / sampleRate;
+      const double pickAccent = 0.18 * std::exp(-index / 260.0);
+      input[index] = (0.34 + pickAccent) * std::sin(phase);
+    }
+    const double* inputs[] = {input.data()};
+    double* outputs[] = {output.data()};
+    engine.process(inputs, outputs, 1, 1, noteFrames, parameters);
+    check(engine.snapshot().token == tokens[note],
+          "a connected 60 ms repick advances immediately to token " +
+            std::string(syllabender::tokenName(tokens[note])));
+  }
+
+  syllabender::SyllabenderEngine legatoEngine;
+  legatoEngine.prepare(sampleRate, 64);
+  legatoEngine.setPhrase("la nya");
+  phase = 0.0;
+  auto renderLegato = [&](double frequency, bool picked) {
+    std::vector<double> input(noteFrames), output(noteFrames);
+    for (int index = 0; index < noteFrames; ++index) {
+      phase += 2.0 * 3.14159265358979323846 * frequency / sampleRate;
+      const double accent = picked ? 0.18 * std::exp(-index / 260.0) : 0.0;
+      input[index] = (0.34 + accent) * std::sin(phase);
+    }
+    const double* inputs[] = {input.data()};
+    double* outputs[] = {output.data()};
+    legatoEngine.process(inputs, outputs, 1, 1, noteFrames, parameters);
+  };
+  renderLegato(196.0, true);
+  renderLegato(246.941651, false);
+  check(legatoEngine.snapshot().token == syllabender::Token::La,
+        "an unpicked legato pitch jump does not advance the phrase");
+}
+
 void testPickedNoteWindowResetAndPitchStability() {
   constexpr double sampleRate = 48000.0;
   syllabender::SyllabenderEngine engine;
@@ -449,15 +503,25 @@ void testPickedNoteWindowResetAndPitchStability() {
   check(worstCents < 80.0, "changing guitar harmonics do not create octave jumps");
 
   double phase330 = 0.0;
-  renderBlock(10000, [&](int index) {
+  int retriggerFrame = -1;
+  for (int index = 0; index < 10000; ++index) {
     phase330 += 2.0 * 3.14159265358979323846 * 330.0 / sampleRate;
     const double pickAccent = 0.42 * std::exp(-index / 500.0);
-    return (0.38 + pickAccent) * std::sin(phase330);
-  });
+    const double input = (0.38 + pickAccent) * std::sin(phase330);
+    double output = 0.0;
+    const double* inputs[] = {&input};
+    double* outputs[] = {&output};
+    engine.process(inputs, outputs, 1, 1, 1, parameters);
+    if (retriggerFrame < 0 && engine.snapshot().token == syllabender::Token::Nya)
+      retriggerFrame = index;
+  }
   check(engine.snapshot().token == syllabender::Token::Nya,
-        "a new pick advances the phrase after resetting the old analysis window");
+        "a new pick advances the phrase without resetting the continuous tracker");
+  check(retriggerFrame >= 0 && retriggerFrame <= 480,
+        "a connected picked note retriggers within 10 ms (measured " +
+          std::to_string(1000.0 * retriggerFrame / sampleRate) + " ms)");
   check(std::abs(centsBetween(engine.snapshot().voiceFrequencyHz, 330.0)) < 25.0,
-        "a newly picked note is not contaminated by the previous note window");
+        "a hot-retriggered picked note settles onto its new pitch");
 }
 
 void testSilenceAndPickNoiseRejection() {
@@ -565,6 +629,13 @@ void testRecordedSingerEngine() {
     energy += output[index] * output[index];
   check(energy > 0.01, "recorded singer produces sustained output");
   check(engine.snapshot().token == syllabender::Token::Nya, "recorded singer selects the requested syllable");
+  const auto firstUseful = std::find_if(output.begin(), output.end(), [](double sample) {
+    return std::abs(sample) > 1.0e-4;
+  });
+  const double recordedLatencyMs = 1000.0 * std::distance(output.begin(), firstUseful) / 48000.0;
+  check(firstUseful != output.end() && recordedLatencyMs <= 55.0,
+        "recorded singer first useful output is within 55 ms (measured " +
+          std::to_string(recordedLatencyMs) + " ms)");
 
   const std::array<double, 8> ascending = {196.0, 246.941651, 311.126984, 369.994423,
                                            391.995436, 415.304698, 493.883301, 622.253967};
@@ -624,6 +695,7 @@ int main() {
   testEngineProducesVoice();
   testEngineLatencyAndLegato();
   testEngineSustainAndRelease();
+  testRapidConnectedRepicks();
   testPickedNoteWindowResetAndPitchStability();
   testSilenceAndPickNoiseRejection();
   testRecordedSingerEngine();

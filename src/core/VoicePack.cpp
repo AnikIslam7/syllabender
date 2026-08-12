@@ -328,6 +328,40 @@ std::vector<Token> parseGroup(const Json* groups, std::string_view name) {
   return result;
 }
 
+std::size_t findUsefulAttackStart(const std::vector<float>& attack, int sampleRate) {
+  if (attack.empty() || sampleRate <= 0)
+    return 0;
+
+  double peak = 0.0;
+  for (const float sample : attack)
+    peak = std::max(peak, std::abs(static_cast<double>(sample)));
+  if (peak < 1.0e-7)
+    return 0;
+
+  // Recorded/generated voice attacks may contain tens of milliseconds of
+  // near-silence. Find the first 2 ms window with useful (-40 dBFS relative
+  // to this attack's peak) energy, retaining 12 ms of consonant pre-roll.
+  const std::size_t window = std::max<std::size_t>(1, static_cast<std::size_t>(0.002 * sampleRate));
+  const std::size_t preRoll = static_cast<std::size_t>(0.012 * sampleRate);
+  if (attack.size() <= window)
+    return 0;
+
+  const double thresholdSquared = peak * peak * 1.0e-4;
+  double energy = 0.0;
+  for (std::size_t index = 0; index < window; ++index)
+    energy += static_cast<double>(attack[index]) * attack[index];
+
+  for (std::size_t start = 0; start + window <= attack.size(); ++start) {
+    if (energy / static_cast<double>(window) >= thresholdSquared)
+      return start > preRoll ? start - preRoll : 0;
+    if (start + window < attack.size()) {
+      energy -= static_cast<double>(attack[start]) * attack[start];
+      energy += static_cast<double>(attack[start + window]) * attack[start + window];
+    }
+  }
+  return 0;
+}
+
 std::optional<VoiceSample> loadVoiceSample(const Json& json, const std::filesystem::path& bundlePath,
                                            const std::string& label, std::string& error) {
   const std::string* sustainName = requiredString(json, "sustain", error);
@@ -375,6 +409,7 @@ std::optional<VoiceSample> loadVoiceSample(const Json& json, const std::filesyst
       return std::nullopt;
     }
     sample.attack = std::move(attack->samples);
+    sample.attackStart = findUsefulAttackStart(sample.attack, sample.sampleRate);
   }
   return sample;
 }

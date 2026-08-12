@@ -79,6 +79,6 @@ Validation is atomic. Syllabender rejects malformed JSON, duplicate JSON keys, u
 build/core-debug/syllabender_pack_tool render-example examples/PaperRobot.syllabenderpack
 ```
 
-`examples/BrightSinger.syllabenderpack` is the default recorded character voice. Its processed assets are MIT licensed by the source performer, AnikIslam7. Raw performances remain private and are excluded by `.gitignore`; maintainers can reproducibly prepare authorized local source WAVs with `tools/prepare_recorded_voice.py`, NumPy, and the built `syllabender_voice_zone_tool`. The preparation pass applies conservative denoising, pinned high-quality pitch/formant rendering, warm EQ, soft compression, and seven hidden E2–E6 roots per token. At playback, live transposition stays within four semitones.
+`examples/BrightSinger.syllabenderpack` is the default generated character voice. AnikIslam7 created the ElevenLabs seed syllables and MIT-licensed the processed project assets. Raw seeds remain private and are excluded by `.gitignore`; maintainers can reproducibly prepare authorized local source WAVs with `tools/prepare_recorded_voice.py` or the optional WORLD authoring tools. The preparation pass applies pitch/formant rendering, level matching, and seven hidden E2–E6 roots per token. At playback, live transposition stays within four semitones.
 
 Never package extracted commercial samples, character voices, model weights, or other assets without a license that explicitly allows redistribution.

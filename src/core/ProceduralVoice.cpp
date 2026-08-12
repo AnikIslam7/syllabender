@@ -48,8 +48,10 @@ void ProceduralVoice::noteOn(Token token, double frequencyHz, double velocity) {
 
 void ProceduralVoice::noteOff() { mGate = false; }
 
-void ProceduralVoice::setTargetFrequency(double frequencyHz) {
+void ProceduralVoice::setTargetFrequency(double frequencyHz, bool immediate) {
   mTargetFrequency = std::clamp(frequencyHz, kMinPitchHz, kMaxPitchHz);
+  if (immediate)
+    mFrequency = mTargetFrequency;
 }
 
 ProceduralVoice::Formants ProceduralVoice::formantsFor(Token token) {

@@ -8,6 +8,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(SYLLABENDER_BUILD_PLUGIN "Build APP, AUv2, and VST3 targets" ON)
 option(SYLLABENDER_BUILD_TESTS "Build dependency-free DSP tests" ON)
 option(SYLLABENDER_BUILD_TOOLS "Build voice-pack utilities" ON)
+set(SYLLABENDER_BRIGHT_SINGER_DIR
+  "${CMAKE_SOURCE_DIR}/examples/BrightSinger.syllabenderpack"
+  CACHE PATH "Bright Singer voice pack embedded in macOS bundles"
+)
 
 add_library(syllabender_core STATIC
   src/core/OnsetDetector.cpp
@@ -75,7 +79,10 @@ if(SYLLABENDER_BUILD_PLUGIN)
       resources/resource.h
     RESOURCES
       resources/fonts/Roboto-Regular.ttf
+      resources/fonts/Roboto-Bold.ttf
       resources/fonts/LICENSE.txt
+      resources/syllabender-background.png
+      resources/syllabender-background-dark.png
     LINK
       syllabender_core
     FORMATS
@@ -83,13 +90,21 @@ if(SYLLABENDER_BUILD_PLUGIN)
   )
 
   if(APPLE)
-    set(BRIGHT_SINGER_DIR "${CMAKE_SOURCE_DIR}/examples/BrightSinger.syllabenderpack")
     set(BRIGHT_SINGER_METADATA
-      "${BRIGHT_SINGER_DIR}/manifest.json"
-      "${BRIGHT_SINGER_DIR}/LICENSE"
-      "${BRIGHT_SINGER_DIR}/README.md"
+      "${SYLLABENDER_BRIGHT_SINGER_DIR}/manifest.json"
+      "${SYLLABENDER_BRIGHT_SINGER_DIR}/LICENSE"
+      "${SYLLABENDER_BRIGHT_SINGER_DIR}/README.md"
     )
-    file(GLOB BRIGHT_SINGER_SAMPLES CONFIGURE_DEPENDS "${BRIGHT_SINGER_DIR}/samples/*.wav")
+    foreach(BRIGHT_SINGER_FILE ${BRIGHT_SINGER_METADATA})
+      if(NOT EXISTS "${BRIGHT_SINGER_FILE}")
+        message(FATAL_ERROR "Bright Singer resource is missing: ${BRIGHT_SINGER_FILE}")
+      endif()
+    endforeach()
+    file(GLOB BRIGHT_SINGER_SAMPLES CONFIGURE_DEPENDS
+      "${SYLLABENDER_BRIGHT_SINGER_DIR}/samples/*.wav")
+    if(NOT BRIGHT_SINGER_SAMPLES)
+      message(FATAL_ERROR "Bright Singer has no WAV samples: ${SYLLABENDER_BRIGHT_SINGER_DIR}")
+    endif()
     set_source_files_properties(${BRIGHT_SINGER_METADATA} PROPERTIES
       MACOSX_PACKAGE_LOCATION "Resources/BrightSinger.syllabenderpack"
     )

@@ -13,7 +13,7 @@ public:
   void reset();
   void noteOn(Token token, double frequencyHz, double velocity);
   void noteOff();
-  void setTargetFrequency(double frequencyHz);
+  void setTargetFrequency(double frequencyHz, bool immediate = false);
   double process(const EngineParameters& parameters);
   bool active() const { return mEnvelope > 1.0e-5 || mGate; }
 
@@ -55,4 +55,3 @@ private:
 };
 
 } // namespace syllabender
-

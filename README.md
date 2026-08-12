@@ -2,99 +2,69 @@
 
 **Make your guitar sing in syllables.**
 
-Syllabender is a free, open-source macOS audio effect that turns clean monophonic guitar into a bright, stylized singing voice. Your notes, bends, vibrato, dynamics, and pick attacks drive the original recorded **Bright Singer**, the optional procedural **Retro Robot**, or an installed sample voice pack in real time.
-
-![Syllabender standalone interface](docs/media/syllabender-ui.png)
-
-[![CI](https://github.com/AnikIslam7/syllabender/actions/workflows/ci.yml/badge.svg)](https://github.com/AnikIslam7/syllabender/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## What it does
+## What it is
 
-- Tracks standard-guitar notes from E2 through E6 without MIDI or a special pickup.
-- Keeps bends and vibrato fluid while advancing syllables only on a new pick attack.
-- Offers Ahh, Lah, Nya, deterministic Scat/Random, and custom Phrase modes.
-- Runs as an Audio Unit in Logic Pro, a VST3 in compatible hosts, or a standalone CoreAudio app.
-- Ships as a Universal Binary for Apple Silicon and Intel on macOS 13+.
-- Loads safely validated, legally sourced `.syllabenderpack` voice packs.
-- Bundles a 13-token recorded singer performed by AnikIslam7 and released under MIT.
+Syllabender is a free, open-source macOS vocal effect for clean, monophonic electric guitar. It tracks picked notes, bends, slides, vibrato, hammer-ons, and pull-offs, then drives a recorded singing voice in real time—without MIDI or a special pickup.
 
-The result is intentionally characterful rather than natural speech synthesis: a cleaned and formant-shaped recorded voice, played like a compact guitar effect.
+It includes Ahh, Lah, Nya, Scat, Random, and customizable Phrase modes, with a draggable stomp-box interface and Light/Dark skins. Builds are available as an AUv2 plug-in for Logic Pro, VST3 plug-in, and standalone macOS app.
 
-## Quick start in Logic Pro
+| Light mode | Dark mode |
+| --- | --- |
+| ![Syllabender light mode in Logic Pro](docs/media/syllabender-light.png) | ![Syllabender dark mode in Logic Pro](docs/media/syllabender-dark.png) |
 
-1. Connect a guitar through an audio interface and create a mono audio track.
-2. Insert **Audio FX → AnikIslam7 → Syllabender**.
-3. Use a clean, single-note input. Start with the **Nya Lead** preset.
-4. Set Logic's I/O buffer to 64 samples, enable input monitoring, and keep Low Latency Mode available for larger sessions.
-5. Start with **Gate** at its –38 dB default. Raise it until muted strings are quiet, then raise **Track** only as needed.
+## Setup
 
-`Bend` follows continuous pitch; `Snap` quantizes to the nearest semitone. The active effect is voice-only until **Direct** is raised. Host bypass always returns the original input.
+### Install a release
 
-## Phrase mode
+1. Download and extract the latest macOS release.
+2. Run `./install-macos.sh` and read its Gatekeeper notice.
+3. Restart Logic Pro.
+4. Add **Audio FX → Audio Units → AnikIslam7 → Syllabender** to a mono guitar track.
+5. Use a clean input and a 32- or 64-sample I/O buffer for the best response.
 
-Enter tokens separated by spaces or commas. Input is case-insensitive and limited to 256 playable tokens:
+The unsigned installer needs no administrator access and writes only to `~/Applications` and `~/Library/Audio/Plug-Ins`. Manual instructions are in [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
-```text
-ah eh ee oh oo la li loo na nya ma pa ya
-```
-
-Unsupported tokens are reported and excluded. Repeated picks of the same note advance the phrase; a bend without a new attack does not. **Restart on Play** resets the deterministic sequence when transport starts.
-
-## Install an unsigned release
-
-Release builds are locally ad-hoc signed but are not Apple Developer-ID notarized. Download a release, read its included `INSTALLATION.md`, and run:
-
-```bash
-./install-macos.sh
-```
-
-The transparent installer explains the Gatekeeper tradeoff before doing anything, uses no administrator access, and writes only to `~/Applications` and the user plug-in folders. See [the full installation and manual steps](docs/INSTALLATION.md).
-
-## Build from source
-
-Requirements: macOS 13+, Xcode command-line tools, Git, CMake 3.25+, and approximately 1 GB for dependencies/builds.
+### Build from source
 
 ```bash
 ./scripts/bootstrap-deps.sh
-cmake --preset core-debug
-cmake --build --preset core-debug --parallel
-ctest --preset core-debug
-
 cmake --preset macos-universal
 cmake --build --preset macos-universal --parallel
+ctest --preset core-debug
 ```
 
-Outputs are placed in `build/macos-universal/out/`. Dependency revisions are pinned in [`dependencies.lock`](dependencies.lock); the small offline voice-renderer headers are vendored with their licenses, while the larger plug-in SDK dependencies are downloaded during bootstrap. Build details are in [docs/BUILDING.md](docs/BUILDING.md).
+Build outputs are written to `build/macos-universal/out/`. See [docs/BUILDING.md](docs/BUILDING.md) for the complete build and signing workflow.
 
-## Voice packs
+## Software dependencies
 
-**Bright Singer** is the default recorded voice. AnikIslam7 performed and MIT-licensed its original syllables; the published assets are gently denoised, formant-shaped, warmed, level-matched, and rendered into seven hidden E2–E6 pitch zones. The UI still presents one cohesive voice, while the engine blends neighboring zones to avoid extreme real-time transposition or abrupt timbre boundaries. **Paper Robot** remains the deterministic procedural reference pack. Validate either with:
+- macOS 13 or newer
+- Xcode command-line tools
+- Git
+- CMake 3.25 or newer
+- iPlug2 and Steinberg VST3 SDK at the revisions in [dependencies.lock](dependencies.lock)
+- Signalsmith Stretch/Linear for optional offline voice preparation
+- Python 3, NumPy, and PyWORLD only when rebuilding voice assets
 
-```bash
-build/core-debug/syllabender_pack_tool validate path/to/Voice.syllabenderpack
-```
+The normal plug-in build does not require Python or PyWORLD. Dependency licenses are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-See [the voice-pack authoring guide](docs/VOICE_PACKS.md) for the manifest schema, WAV requirements, looping advice, licensing, and security rules.
+## Current limitations
 
-## Architecture and quality
+- Syllabender expects clean, single-note guitar playing; chords and heavily distorted input are unsupported.
+- Very low notes can sound buzzy, rough, or less voice-like.
+- Some syllables—especially `nya`—may exhibit audible distortion or resynthesis artifacts.
+- Pick noise, fret noise, muted strings, or strong harmonics can occasionally cause a brief, fast pitch shift.
+- The first note after silence needs a short pitch-analysis period. Connected notes and subsequent picks respond much faster.
+- Voice quality and tracking depend on input level, pickup noise, buffer size, and playing technique.
+- Current macOS builds are ad-hoc signed and not Apple-notarized.
 
-The C++17 engine uses a 12 kHz analysis path, a causal 288-sample YIN-style tracker, onset-driven sequencing, harmonic-jump rejection, crossfaded sample zones, and an allocation-free render loop. Pack parsing, WAV decoding, and file operations happen outside the audio callback. Read [the architecture](docs/ARCHITECTURE.md) and [validation guide](docs/TESTING.md).
+## AI authorship
 
-## Inspiration and intellectual property
+Syllabender is 100% AI-coded. Anik Islam provided the product direction, iterative listening feedback, visual direction, and ElevenLabs-generated seed voices; AI coding agents produced the implementation, DSP, tooling, tests, documentation, and interface code.
 
-Syllabender is historically inspired by the broad idea of guitar-controlled vocal effects, including Korg's discontinued Miku Stomp. It is an independent implementation with an original product name, interface, abstract mascot, synthesis code, and voice assets. This repository contains no Hatsune Miku or Korg artwork, branding, extracted audio, reverse-engineered firmware, or proprietary voice library. Those names belong to their respective owners and are used only for factual historical context.
+The project is an original implementation inspired by the general idea of guitar-controlled vocal effects. It contains no Korg or Hatsune Miku branding, artwork, extracted audio, firmware, or proprietary voice library.
 
-## Project links
+## License
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Build guide](docs/BUILDING.md)
-- [Installation](docs/INSTALLATION.md)
-- [Testing](docs/TESTING.md)
-- [Performance results](docs/PERFORMANCE.md)
-- [Voice-pack guide](docs/VOICE_PACKS.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Third-party notices](THIRD_PARTY_NOTICES.md)
-- [Contributing](CONTRIBUTING.md)
-
-Syllabender's original code and bundled assets are available under the [MIT License](LICENSE). Dependency licenses remain in force.
+Syllabender's original code and bundled project assets are released under the [MIT License](LICENSE). Third-party components retain their respective licenses.

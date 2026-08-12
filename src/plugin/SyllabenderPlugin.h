@@ -28,15 +28,15 @@ enum EParams {
   kParamVoiceLevel,
   kParamOutput,
   kParamRestartOnPlay,
+  kParamSkin,
   kNumParams,
 };
 
 enum ECtrlTags {
-  kCtrlTagTracking = 100,
-  kCtrlTagMascot,
+  kCtrlTagBackground = 100,
+  kCtrlTagTracking,
   kCtrlTagPhrase,
-  kCtrlTagPhraseStatus,
-  kCtrlTagPackStatus,
+  kCtrlTagSkin,
 };
 
 using namespace iplug;
@@ -61,6 +61,8 @@ public:
 #endif
 
   syllabender::TrackingSnapshot trackingSnapshot() const { return mEngine.snapshot(); }
+  bool phraseModeSelected() const { return GetParam(kParamVoiceMode)->Int() == 5; }
+  bool darkSkinSelected() const { return GetParam(kParamSkin)->Bool(); }
   bool phraseHasInvalidTokens() const { return mPhraseHasInvalid.load(std::memory_order_relaxed); }
   void setPhraseText(const char* text);
   void resetSequence();

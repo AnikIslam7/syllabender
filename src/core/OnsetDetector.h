@@ -18,10 +18,11 @@ private:
   double mSlowEnvelope = 0.0;
   double mAttackCoeff = 0.0;
   double mReleaseCoeff = 0.0;
+  double mRepickBaseline = 1.0;
   int mRefractorySamples = 0;
+  bool mHasTriggered = false;
   bool mActive = false;
   bool mOverload = false;
 };
 
 } // namespace syllabender
-
